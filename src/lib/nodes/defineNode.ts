@@ -3,12 +3,15 @@
  * Factory function for creating node type definitions
  */
 
-import type { NodeTypeDefinition, NodeCategory, ParamType, ParamDefinition, NodeShape } from './types';
+import type { NodeTypeDefinition, NodeCategory, ParamType, ParamDefinition, NodeShape, NodeExecutionDomain } from './types';
 import { PORT_COLORS } from '$lib/utils/colors';
 
 interface DefineNodeOptions {
+	/** Stable graph type. Defaults to blockClass for PathSim nodes. */
+	type?: string;
 	name: string;
 	category: NodeCategory;
+	executionDomain?: NodeExecutionDomain;
 	description?: string;
 	blockClass: string; // PathSim class name
 	/** Python module to import `blockClass` from. Optional — built-ins
@@ -47,8 +50,10 @@ interface DefineNodeOptions {
  */
 export function defineNode(options: DefineNodeOptions): NodeTypeDefinition {
 	const {
+		type = options.blockClass,
 		name,
 		category,
+		executionDomain = 'pathsim',
 		description = `${name} block`,
 		blockClass,
 		importPath,
@@ -75,9 +80,10 @@ export function defineNode(options: DefineNodeOptions): NodeTypeDefinition {
 	}));
 
 	return {
-		type: blockClass,
+		type,
 		name,
 		category,
+		executionDomain,
 		description,
 		blockClass,
 		importPath,

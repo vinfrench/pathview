@@ -20,6 +20,7 @@ import { writable } from 'svelte/store';
 import type { NodeInstance, Connection } from '$lib/nodes/types';
 import { nodeRegistry } from '$lib/nodes/registry';
 import { isSubsystem } from '$lib/nodes/shapes';
+import { isPathsimNode } from '$lib/nodes/executionDomain';
 import { sanitizeName } from './codeBuilder';
 
 // --- Command types ---
@@ -143,7 +144,7 @@ export function hasPendingMutations(): boolean {
  */
 export function queueAddBlock(node: NodeInstance): void {
 	if (!isActive()) return;
-	if (isSubsystem(node)) return;
+	if (isSubsystem(node) || !isPathsimNode(node)) return;
 
 	const typeDef = nodeRegistry.get(node.type);
 	if (!typeDef) return;

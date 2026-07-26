@@ -11,6 +11,7 @@ import { eventRegistry } from '$lib/events/registry';
 import { NODE_TYPES } from '$lib/constants/nodeTypes';
 import { BLOCK_CATEGORY_ORDER } from '$lib/constants/python';
 import { isSubsystem, isInterface } from '$lib/nodes/shapes';
+import { filterPathsimGraph, filterPathsimNodes, isPathsimNode } from '$lib/nodes/executionDomain';
 import { blockImportPaths } from '$lib/nodes/generated/blocks';
 import { ENGINE_MODULE, enginePath } from '$lib/constants/engine';
 import { generateEngineSetup } from './engineCodegen';
@@ -382,6 +383,7 @@ export function generatePythonCode(
 	events: EventInstance[] = [],
 	includeRun: boolean = true
 ): CodeGenResult {
+	({ nodes, connections } = filterPathsimGraph(nodes, connections));
 	const lines: string[] = [];
 
 	// Check if we have any subsystems
@@ -545,6 +547,7 @@ function generateFormattedPythonCode(
 	codeContext: string,
 	events: EventInstance[] = []
 ): string {
+	({ nodes, connections } = filterPathsimGraph(nodes, connections));
 	const lines: string[] = [];
 	const divider = '# ' + '─'.repeat(76);
 	const now = new Date();
@@ -818,6 +821,7 @@ export function generateBlockCode(
 ): string {
 	const typeDef = nodeRegistry.get(node.type);
 	if (!typeDef) return '';
+	if (!isPathsimNode(node)) return '# Browser animation block (not exported to PathSim)';
 
 	// Handle Interface blocks - generate parent Subsystem code instead
 	if (node.type === NODE_TYPES.INTERFACE) {
@@ -910,7 +914,7 @@ export async function validateGraphSimulation(
 	nodes: NodeInstance[],
 	codeContext: string
 ): Promise<ValidationResult> {
-	const nodeParams = extractNodeParams(nodes);
+	const nodeParams = extractNodeParams(filterPathsimNodes(nodes));
 	return validateGraphBridge(codeContext, nodeParams);
 }
 

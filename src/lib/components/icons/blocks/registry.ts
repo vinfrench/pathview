@@ -45,6 +45,7 @@ export const iconRegistry: Record<string, IconDef> = {
 	RandomNumberGenerator: { kind: 'plot', samples: () => C.whiteNoiseSamples(16, 13), yRange: Y_BIPOLAR },
 	ClockSource: { kind: 'plot', samples: () => C.clockSamples() },
 	Source: { kind: 'math', latex: 'f(t)' },
+	RampSourceAnimation: { kind: 'plot', samples: () => C.rampSamples() },
 
 	/* --- Step responses (Dynamic) --- */
 	PT1: { kind: 'plot', samples: () => C.pt1StepSamples() },

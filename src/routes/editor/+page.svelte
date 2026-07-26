@@ -24,6 +24,7 @@
 	import KeyboardShortcutsDialog from '$lib/components/dialogs/KeyboardShortcutsDialog.svelte';
 	import PlotOptionsDialog from '$lib/components/dialogs/PlotOptionsDialog.svelte';
 	import SearchDialog from '$lib/components/dialogs/SearchDialog.svelte';
+	import CommunicationManagerDialog from '$lib/components/dialogs/CommunicationManagerDialog.svelte';
 	import ResizablePanel from '$lib/components/ResizablePanel.svelte';
 	import SubsystemBreadcrumb from '$lib/components/SubsystemBreadcrumb.svelte';
 	import Icon from '$lib/components/icons/Icon.svelte';
@@ -66,9 +67,19 @@
 	import { startGuidedTour } from '$lib/tours';
 	import type { TourId } from '$lib/tours/types';
 	import { searchDialogStore } from '$lib/stores/searchDialog';
+	import { communicationManager } from '$lib/communication/manager';
+	import { animationClock, formatAnimationTime } from '$lib/stores/animationClock';
+	import { startAnimationRuntime } from '$lib/animation/runtime';
 
 	// Theme toggle button ref for the radial transition origin (keyboard shortcut)
 	let themeToggleBtn: HTMLButtonElement;
+
+	const communicationConnected = $derived(
+		Object.values($communicationManager).some((session) => session.status === 'connected')
+	);
+	const communicationActive = $derived(
+		Object.values($communicationManager).some((session) => session.active)
+	);
 
 	// Track mouse position for paste operations
 	let mousePosition = $state({ x: 0, y: 0 });
@@ -81,6 +92,25 @@
 		clearTimeout(saveFlashTimeout);
 		saveFlash = which;
 		saveFlashTimeout = setTimeout(() => { saveFlash = null; }, 1500);
+	}
+
+	function handleOpenCommunication() {
+		showCommunicationManager = true;
+	}
+
+	function handleRunAnimation() {
+		if ($animationClock.status === 'running') {
+			communicationManager.pause();
+			animationClock.pause();
+		} else {
+			communicationManager.start();
+			animationClock.start();
+		}
+	}
+
+	function handleStopAnimation() {
+		communicationManager.stop();
+		animationClock.stop();
 	}
 
 	async function handleSave() {
@@ -383,6 +413,7 @@
 
 	let exportDialogOpen = $state(false);
 	let showKeyboardShortcuts = $state(false);
+	let showCommunicationManager = $state(false);
 	let toolboxManagerOpen = $state(false);
 	let toolboxManagerEditing = $state<ToolboxConfig | null>(null);
 
@@ -529,6 +560,8 @@
 	const continueTooltip = { text: "Continue", shortcut: "Shift+Enter" };
 
 	onMount(() => {
+		const cleanupAnimationRuntime = startAnimationRuntime();
+
 		// Graph already populated at mount means we arrived via SPA navigation
 		// from the landing page (hero preview or recent file). The landing
 		// defers the toolbox install indefinitely (no backend runs there), so
@@ -741,6 +774,7 @@
 		})();
 
 		return () => {
+			cleanupAnimationRuntime();
 			// Cleanup store subscriptions
 			unsubPinnedPreviews();
 			unsubContextMenu();
@@ -1301,6 +1335,26 @@
 	<button class={btn} onclick={() => exportDialogOpen = true} use:tooltip={{ text: "Python Code", shortcut: "Ctrl+E" }} aria-label="View Python Code" data-tour="toolbar-export-python">
 		<Icon name="braces" size={16} />
 	</button>
+	<span class="extension-tools-divider" aria-hidden="true"></span>
+	<button
+		class={btn}
+		use:tooltip={'Device catalogue'}
+		aria-label="Device catalogue"
+		data-tour="toolbar-catalogue"
+	>
+		<Icon name="book" size={16} />
+	</button>
+	<button
+		class={btn}
+		class:communication-connected={communicationConnected}
+		class:communication-active={communicationActive}
+		onclick={handleOpenCommunication}
+		use:tooltip={communicationActive ? 'Communications running' : communicationConnected ? 'Communication devices connected' : 'Communication Manager'}
+		aria-label="Communication Manager"
+		data-tour="toolbar-communication"
+	>
+		<Icon name="connect" size={16} />
+	</button>
 {/snippet}
 
 {#snippet viewActions(btn: string)}
@@ -1358,6 +1412,16 @@
 				<Icon name="home" size={16} />
 			</a>
 			{@render fileOps('icon-btn')}
+			<div
+				class="animation-clock-display"
+				class:running={$animationClock.status === 'running'}
+				class:paused={$animationClock.status === 'paused'}
+				role="timer"
+				aria-label="Animation elapsed time"
+			>
+				<span class="clock-dot"></span>
+				{formatAnimationTime($animationClock.elapsedMs)}
+			</div>
 		</div>
 		<div class="nav-side">
 			{@render viewActions('icon-btn')}
@@ -1381,6 +1445,30 @@
 	<!-- svelte-ignore a11y_no_static_element_interactions -->
 	<div class="panel-toggles" onmousedown={() => triggerClearSelection()}>
 		<!-- Panel controls - left panels first, then right panels -->
+		<!-- Pseudo-real-time animation clock -->
+		<div class="toggle-group animation-controls" role="group" aria-label="Animation extension controls">
+			<span class="animation-controls-label">Animation</span>
+			<button
+				class="toolbar-btn animation-run"
+				class:animation-pause={$animationClock.status === 'running'}
+				onclick={handleRunAnimation}
+				use:tooltip={{ text: $animationClock.status === 'running' ? "Pause animation" : $animationClock.status === 'paused' ? "Resume animation" : "Run animation", position: "right" }}
+				aria-label={$animationClock.status === 'running' ? "Pause animation" : $animationClock.status === 'paused' ? "Resume animation" : "Run animation"}
+				data-tour="toolbar-run-animation"
+			>
+				<Icon name={$animationClock.status === 'running' ? "pause" : "play-filled"} size={16} />
+			</button>
+			<button
+				class="toolbar-btn animation-stop"
+				onclick={handleStopAnimation}
+				disabled={$animationClock.status === 'stopped'}
+				use:tooltip={{ text: "Stop and reset animation", position: "right" }}
+				aria-label="Stop and reset animation"
+			>
+				<Icon name="stop-filled" size={14} />
+			</button>
+		</div>
+
 		<!-- Simulation controls + settings -->
 		<div class="toggle-group">
 			{#if simRunning}
@@ -1507,6 +1595,8 @@
 		</div>
 
 	</div>
+
+
 
 	<!-- Simulation Settings Panel (floating right) -->
 	{#if showProperties}
@@ -1763,6 +1853,12 @@
 	<!-- Keyboard Shortcuts Dialog -->
 	<KeyboardShortcutsDialog open={showKeyboardShortcuts} onClose={() => showKeyboardShortcuts = false} />
 
+	<!-- Browser communication devices used by Communication blocks -->
+	<CommunicationManagerDialog
+		open={showCommunicationManager}
+		onClose={() => showCommunicationManager = false}
+	/>
+
 	<!-- Toolbox Manager -->
 	<ToolboxManagerDialog
 		open={toolboxManagerOpen}
@@ -1849,6 +1945,131 @@
 
 	.toolbar-btn.active {
 		color: var(--accent);
+	}
+
+	.toolbar-btn.animation-run {
+		color: var(--success);
+	}
+
+	.toolbar-btn.animation-run:hover {
+		color: var(--success);
+		border-color: var(--success);
+		background: var(--success-bg);
+	}
+
+	.toolbar-btn.animation-run.animation-pause {
+		color: var(--warning);
+		border-color: var(--warning);
+		background: var(--warning-bg);
+	}
+
+	.toolbar-btn.animation-run.animation-pause:hover {
+		color: var(--warning);
+		border-color: var(--warning);
+		background: var(--warning-bg);
+	}
+
+	.toolbar-btn.animation-stop:not(:disabled) {
+		color: var(--error);
+	}
+
+	.toolbar-btn.animation-stop:not(:disabled):hover {
+		border-color: var(--error);
+		background: var(--error-bg);
+	}
+
+	.animation-controls {
+		position: relative;
+		margin-top: 14px;
+	}
+
+	.animation-controls::before {
+		position: absolute;
+		inset: -5px;
+		border: 1px solid color-mix(in srgb, var(--success) 35%, var(--border));
+		border-radius: var(--radius-lg);
+		background: color-mix(in srgb, var(--success) 5%, var(--surface-raised));
+		box-shadow: var(--shadow-sm);
+		content: '';
+		pointer-events: none;
+	}
+
+	.animation-controls > .toolbar-btn {
+		position: relative;
+		z-index: 1;
+	}
+
+	.animation-controls-label {
+		position: absolute;
+		z-index: 2;
+		top: -19px;
+		left: 50%;
+		color: var(--text-muted);
+		font-size: 7px;
+		font-weight: 600;
+		letter-spacing: 0.04em;
+		line-height: 1;
+		text-transform: uppercase;
+		transform: translateX(-50%);
+	}
+
+	.animation-clock-display {
+		display: flex;
+		align-items: center;
+		gap: var(--space-sm);
+		padding: var(--space-sm) var(--space-md);
+		border: 1px solid var(--border);
+		border-radius: var(--radius-md);
+		background: var(--surface-raised);
+		box-shadow: var(--shadow-sm);
+		color: var(--text-muted);
+		font-family: var(--font-mono);
+		font-size: 12px;
+		font-variant-numeric: tabular-nums;
+		letter-spacing: 0.08em;
+		pointer-events: none;
+	}
+
+	.extension-tools-divider {
+		width: 1px;
+		height: 20px;
+		margin-inline: var(--space-xs);
+		background: var(--border);
+	}
+
+	.clock-dot {
+		width: 7px;
+		height: 7px;
+		border-radius: 50%;
+		background: var(--text-disabled);
+	}
+
+	.animation-clock-display.running {
+		color: var(--success);
+		border-color: color-mix(in srgb, var(--success) 45%, var(--border));
+	}
+
+	.animation-clock-display.running .clock-dot {
+		background: var(--success);
+		box-shadow: 0 0 0 3px var(--success-bg);
+	}
+
+	.animation-clock-display.paused {
+		color: var(--warning);
+	}
+
+	.animation-clock-display.paused .clock-dot {
+		background: var(--warning);
+	}
+
+	:global(.icon-btn.communication-connected) {
+		color: var(--warning);
+		background: var(--warning-bg);
+	}
+
+	:global(.icon-btn.communication-active) {
+		color: var(--success);
+		background: var(--success-bg);
 	}
 
 	.toolbar-btn.stop {

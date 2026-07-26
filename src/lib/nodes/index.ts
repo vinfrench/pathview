@@ -19,5 +19,17 @@ export { blockConfig, extractedBlocks } from './generated/blocks';
 import { registerSubsystemNodes } from './subsystem';
 registerSubsystemNodes();
 
+// Register browser-clock animation sources as a native PathView toolbox.
+import { registerAnimationSourceNodes } from './animationSources';
+registerAnimationSourceNodes();
+
+// Register protocol-agnostic browser-side Fieldbus consumers.
+import { registerFieldbusNodes } from './fieldbus';
+registerFieldbusNodes();
+
+// Register browser-native WebSerial and WebHID transport blocks.
+import { registerCommunicationNodes } from './communication';
+registerCommunicationNodes();
+
 // Re-export subsystem definitions
 export { SubsystemDefinition, InterfaceDefinition } from './subsystem';

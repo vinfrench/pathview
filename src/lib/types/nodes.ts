@@ -45,6 +45,9 @@ export interface ParamDefinition {
  */
 export type NodeCategory = string;
 
+/** Runtime responsible for evaluating a node. */
+export type NodeExecutionDomain = 'pathsim' | 'animation' | 'fieldbus' | 'communication';
+
 /** Node shape override (defaults based on category if not specified) */
 export type NodeShape = 'pill' | 'rect' | 'circle' | 'diamond';
 
@@ -53,6 +56,7 @@ export interface NodeTypeDefinition {
 	type: string; // Block class name: 'Constant', 'Integrator', etc.
 	name: string; // Display name: 'Constant'
 	category: NodeCategory;
+	executionDomain?: NodeExecutionDomain;
 	description: string;
 	color?: string; // Optional custom color (defaults to pathsim-blue)
 

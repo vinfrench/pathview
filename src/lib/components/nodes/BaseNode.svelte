@@ -21,6 +21,10 @@
 	import { containsMath, renderInlineMath, renderInlineMathSync, measureRenderedMath } from '$lib/utils/inlineMathRenderer';
 	import { getKatexCssUrl } from '$lib/utils/katexLoader';
 	import PlotPreview from './PlotPreview.svelte';
+	import FieldbusValueDisplay from './FieldbusValueDisplay.svelte';
+	import { FIELDBUS_REGISTER_MONITOR } from '$lib/nodes/fieldbus';
+	import CommunicationStatusDisplay from './CommunicationStatusDisplay.svelte';
+	import { COMMUNICATION_TYPES } from '$lib/nodes/communication';
 
 	interface Props {
 		id: string;
@@ -473,7 +477,11 @@
 			{:else}
 				<span class="node-name">{data.name}</span>
 			{/if}
-			{#if showIcon}
+			{#if data.type === FIELDBUS_REGISTER_MONITOR}
+				<FieldbusValueDisplay nodeId={id} format={data.params.format} />
+			{:else if data.type === COMMUNICATION_TYPES.SERIAL || data.type === COMMUNICATION_TYPES.HID}
+				<CommunicationStatusDisplay nodeId={id} />
+			{:else if showIcon}
 				<div class="node-icon">
 					<BlockIcon blockClass={blockIconKey} title={typeDef?.name} />
 				</div>

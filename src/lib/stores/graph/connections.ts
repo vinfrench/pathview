@@ -12,6 +12,7 @@ import {
 	updateCurrentConnections
 } from './state';
 import { queueAddConnection, queueRemoveConnection } from '$lib/pyodide/mutationQueue';
+import { areExecutionDomainsCompatible } from '$lib/nodes/executionDomain';
 
 /**
  * Add a connection between two ports
@@ -28,6 +29,11 @@ export function addConnection(
 
 	if (!sourceNode || !targetNode) {
 		console.error('Invalid node IDs for connection');
+		return null;
+	}
+
+	if (!areExecutionDomainsCompatible(sourceNode, targetNode)) {
+		console.warn('Cannot connect nodes from different execution domains');
 		return null;
 	}
 

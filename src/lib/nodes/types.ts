@@ -12,6 +12,7 @@ export type {
 	ParamType,
 	ParamDefinition,
 	NodeCategory,
+	NodeExecutionDomain,
 	NodeShape,
 	NodeTypeDefinition,
 	SubsystemGraph,

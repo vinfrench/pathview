@@ -225,6 +225,13 @@
 		<polyline points="15 3 21 3 21 9"/>
 		<line x1="10" y1="14" x2="21" y2="3"/>
 	</svg>
+{:else if name === 'connect'}
+	<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+		<line x1="9" y1="2" x2="9" y2="8"/>
+		<line x1="15" y1="2" x2="15" y2="8"/>
+		<path d="M6 8h12v3a6 6 0 0 1-12 0V8z"/>
+		<line x1="12" y1="17" x2="12" y2="22"/>
+	</svg>
 {:else if name === 'menu'}
 	<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
 		<line x1="3" y1="12" x2="21" y2="12"/>
