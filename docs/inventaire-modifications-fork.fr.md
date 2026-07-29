@@ -464,6 +464,26 @@ ainsi que Pause, Reprise et Stop de l’animation.
 
 **Zones principales :** `pathanim-worker`, protocole/client Worker, PathAnim
 Core, Browser Host et adaptateur PathView.
+
+### MOD-023 — Distinction visuelle des blocs PathAnim
+
+**État : intégré au fork**
+
+Les blocs des domaines `animation`, `fieldbus` et `communication` conservent le
+fond standard des blocs PathView. Leur titre utilise le même accent vert que le
+bouton `Run animation`, avec une teinte adaptée au thème pour garantir sa
+lisibilité. Leur bordure continue emploie un gris légèrement teinté de ce vert,
+plus discret que le titre. Les blocs PathSim conservent leur apparence
+d’origine.
+
+La photo du bloc `Device Map` est placée dans une zone média carrée blanche de
+taille fixe (96 × 96 px), sans cadre ni ombre. `object-fit: contain` conserve
+les proportions sans déformer ni recadrer l’image. Le catalogue d’appareils
+doit fournir des visuels préparés sur fond blanc pour garantir un rendu
+homogène.
+
+**Zone principale :** composant de base des nœuds.
+
 ## Fonctions envisagées mais non encore réalisées
 
 Les éléments suivants font partie de la direction du projet mais ne doivent pas

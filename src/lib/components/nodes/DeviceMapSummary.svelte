@@ -41,11 +41,13 @@
 			{definition.device_info.brand} {definition.device_info.model}
 		</span>
 		{#if imageSource}
-			<img
-				src={imageSource}
-				alt="{definition.device_info.brand} {definition.device_info.model}"
-				draggable="false"
-			/>
+			<div class="device-image-frame">
+				<img
+					src={imageSource}
+					alt="{definition.device_info.brand} {definition.device_info.model}"
+					draggable="false"
+				/>
+			</div>
 		{/if}
 		<label class="device-address nodrag">
 			<span>Adresse</span>
@@ -80,10 +82,21 @@
 
 	.device-map-summary.empty { color: var(--text-muted); }
 
-	.device-map-summary img {
-		width: 68px;
-		height: 100px;
+	.device-image-frame {
+		display: flex;
+		width: 96px;
+		height: 96px;
+		box-sizing: border-box;
+		align-items: center;
+		justify-content: center;
 		flex: 0 0 auto;
+		overflow: hidden;
+		background: #fff;
+	}
+
+	.device-image-frame img {
+		width: 100%;
+		height: 100%;
 		object-fit: contain;
 	}
 
@@ -100,7 +113,7 @@
 		line-height: 1.25;
 		text-align: center;
 		font-weight: 600;
-		color: var(--node-color);
+		color: var(--pathanim-accent);
 	}
 
 	.device-address {

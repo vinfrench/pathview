@@ -61,6 +61,11 @@
 		return nodeRegistry.get(data.type);
 	});
 	const category = $derived(typeDef?.category || 'Algebraic');
+	const isPathAnimNode = $derived(
+		typeDef?.executionDomain === 'animation' ||
+			typeDef?.executionDomain === 'fieldbus' ||
+			typeDef?.executionDomain === 'communication'
+	);
 
 	// Get valid pinned params (filter out any that no longer exist in the type definition)
 	// Defined early since it's needed for dimension calculations
@@ -551,6 +556,7 @@
 <div
 	class="node {shapeClass()}"
 	class:selected
+	class:pathanim-node={isPathAnimNode}
 	class:vertical={isVertical}
 	class:preview-hovered={showPreview}
 	class:subsystem-type={isSubsystemType}
@@ -713,6 +719,14 @@
 		font-size: 10px;
 		overflow: visible; /* Allow handles to extend outside */
 		--node-radius: 8px;
+	}
+
+	.node.pathanim-node {
+		border-color: color-mix(in srgb, var(--pathanim-accent) 28%, var(--edge));
+	}
+
+	.node.pathanim-node .node-name {
+		color: var(--pathanim-accent);
 	}
 
 	:global(.handle-bus) {

@@ -1955,13 +1955,13 @@
 	}
 
 	.toolbar-btn.animation-run {
-		color: var(--success);
+		color: var(--pathanim-accent);
 	}
 
 	.toolbar-btn.animation-run:hover {
-		color: var(--success);
-		border-color: var(--success);
-		background: var(--success-bg);
+		color: var(--pathanim-accent);
+		border-color: var(--pathanim-accent);
+		background: color-mix(in srgb, var(--pathanim-accent) 10%, transparent);
 	}
 
 	.toolbar-btn.animation-run.animation-pause {
@@ -1993,9 +1993,9 @@
 	.animation-controls::before {
 		position: absolute;
 		inset: -5px;
-		border: 1px solid color-mix(in srgb, var(--success) 35%, var(--border));
+		border: 1px solid color-mix(in srgb, var(--pathanim-accent) 35%, var(--border));
 		border-radius: var(--radius-lg);
-		background: color-mix(in srgb, var(--success) 5%, var(--surface-raised));
+		background: color-mix(in srgb, var(--pathanim-accent) 5%, var(--surface-raised));
 		box-shadow: var(--shadow-sm);
 		content: '';
 		pointer-events: none;
