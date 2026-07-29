@@ -349,12 +349,17 @@ Le bloc affiche une vignette. Les propriétés JSON facultatives `assets.image` 
 `assets.thumbnail` sont prioritaires. Tant que le catalogue ne les fournit pas,
 l’iTrans 2 utilise l’image locale temporaire
 `static/devices/fixedgas-itrans2-1-large.png`.
+Les URL `data:` restent autonomes dans le JSON ; les chemins relatifs au
+catalogue sont résolus avec le chemin de base SvelteKit afin de fonctionner
+aussi lorsque PathView est publié dans un sous-répertoire.
 Le bloc est présenté au format portrait et affiche sous l’image une adresse
 éditable (`deviceAddress`, actuellement 1 à 247 pour Modbus). Deux ports `BUS`
 permanents permettent de représenter une chaîne d’appareils. Les connexions BUS
 sont turquoise, épaisses, pointillées et sans flèche ; leurs pointillés défilent
 pendant `Run Animation`. Cet effet indique seulement l’activité du runtime et
 n’est pas encore asservi à la circulation de trames réelles.
+Chaque port BUS est identifié sur le canevas par un petit connecteur horizontal
+à deux pointes, à la place du libellé textuel `BUS`.
 
 Les blocs `Device Map` et `Serial Device` utilisent des dimensions compatibles
 avec la grille PathView de 10 px. Le placement vertical des ports n’est plus
@@ -391,15 +396,15 @@ Type interne : `SerialDevice`.
 
 Ports :
 
-- entrée `tx` ;
-- entrée `BUS` ;
-- sortie `rx` ;
-- sortie `connected` ;
 - sortie `BUS`.
 
-Les ports BUS raccordent visuellement le transport WebSerial à la chaîne des
-appareils. Ils sont exclus des valeurs transmises au runtime : `tx` reste
-l’entrée 0, tandis que `rx` et `connected` restent les sorties 0 et 1.
+La sortie BUS raccorde visuellement le transport WebSerial à la chaîne des
+appareils. Elle est exclue des valeurs transmises au runtime. L'émission série
+brute n'est plus pilotée par un port `tx` du graphe et devra passer par le
+gestionnaire de communication ou une future action PathAnim. Les valeurs reçues
+et l'état de connexion restent disponibles dans le gestionnaire de
+communication, mais ne sont plus exposés comme sorties du graphe. Le bloc
+possède le même format compact 120 × 40 px que `USB HID Device`.
 Paramètres :
 
 | Paramètre | Défaut |
@@ -439,9 +444,13 @@ Type interne : `UsbHidDevice`.
 
 Ports :
 
-- entrée `output report` ;
-- sortie `input report` ;
-- sortie `connected`.
+- sortie `input report`.
+
+Les ports `output report` et `connected` sont retirés du graphe afin que le bloc
+soit perçu comme l'extrémité USB du PC. L'émission HID et l'état de connexion
+restent gérés par le Browser Host et le gestionnaire de communication.
+`input report` demeure disponible pour raccorder les données HID reçues à un
+bloc de traitement ou de visualisation.
 
 Paramètres :
 

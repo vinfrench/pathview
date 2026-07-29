@@ -136,16 +136,31 @@
 
 		if (updatedNodes.length > 0) {
 			pendingNodeUpdates = [...updatedNodes];
-			// Recalculate routes for rotated/flipped nodes after FlowUpdater processes
-			setTimeout(() => {
-				const connections = get(graphStore.connections);
-				routingStore.recalculateRoutesForNodes(new Set(updatedNodes), connections, getPortInfo);
-			}, 0);
 		}
 	}
 
-	// Track port counts to detect changes - used to force node re-renders
-	let portCounts = new Map<string, { inputs: number; outputs: number }>();
+	type PortLayout = {
+		inputs: number;
+		outputs: number;
+		signature: string;
+	};
+
+	const getPortLayout = (node: NodeInstance): PortLayout => ({
+		inputs: node.inputs.length,
+		outputs: node.outputs.length,
+		signature: [...node.inputs, ...node.outputs]
+			.map((port) => `${port.id}\u0000${port.key ?? ''}\u0000${port.name}\u0000${port.color}`)
+			.join('\u0001')
+	});
+
+	const samePortLayout = (left: PortLayout, right: PortLayout): boolean =>
+		left.inputs === right.inputs &&
+		left.outputs === right.outputs &&
+		left.signature === right.signature;
+
+	// Track the complete semantic port layout, not only the number of handles.
+	// Dynamic Device Map ports can change while keeping the same count.
+	let portLayouts = new Map<string, PortLayout>();
 
 	// Track nodes that need internal updates (will be processed by FlowUpdater)
 	let pendingNodeUpdates: string[] = $state([]);
@@ -270,6 +285,10 @@
 
 	function clearPendingUpdates() {
 		pendingNodeUpdates = [];
+		// FlowUpdater has now refreshed SvelteFlow's handle measurements. Rebuild
+		// the routing context on the next frame so existing edges use those final
+		// coordinates instead of stale/default handle positions.
+		requestAnimationFrame(() => updateRoutingContext());
 	}
 
 	// Helper to get port position and direction in world coordinates
@@ -426,8 +445,16 @@
 		nodes = [...blockNodes, ...eventNodes, ...annotationNodes].map(n => {
 			const existing = currentNodes.get(n.id);
 			if (existing && !restoring) {
-				// Preserve SvelteFlow-managed state (position during drag, selection)
-				return { ...n, position: existing.position, selected: existing.selected };
+				// Preserve all SvelteFlow-managed state, especially measured
+				// dimensions and handle internals. Dropping `measured` during a
+				// parameter-only update made the orthogonal router fall back to
+				// the default node size and deform existing BUS connections.
+				return {
+					...existing,
+					...n,
+					position: existing.position,
+					selected: existing.selected
+				};
 			}
 			return n;
 		});
@@ -502,7 +529,7 @@
 				const stillInEventStore = eventStore.getEvent(id);
 				if (!stillInGraphStore && !stillInEventStore) {
 					// Node was actually deleted by SvelteFlow, clean up
-					portCounts.delete(id);
+					portLayouts.delete(id);
 				}
 			});
 			isSyncing = false;
@@ -542,7 +569,7 @@
 			(n) => !n.params?.['_hidden']
 		);
 
-		// Track nodes that need handle updates (port count changed)
+		// Track nodes that need handle updates (port layout or rotation changed)
 		const nodesToUpdate: string[] = [];
 
 		// Create a map of current nodes for quick lookup
@@ -560,9 +587,9 @@
 			if (!current) return false;
 			const currentData = current.data as NodeInstance;
 			// Check if data actually changed (params, ports, name, color, pinnedParams)
-			const prevCounts = portCounts.get(gn.id);
-			const newCounts = { inputs: gn.inputs.length, outputs: gn.outputs.length };
-			if (prevCounts && (prevCounts.inputs !== newCounts.inputs || prevCounts.outputs !== newCounts.outputs)) {
+			const previousLayout = portLayouts.get(gn.id);
+			const nextLayout = getPortLayout(gn);
+			if (previousLayout && !samePortLayout(previousLayout, nextLayout)) {
 				return true;
 			}
 			if (currentData.name !== gn.name) return true;
@@ -581,14 +608,23 @@
 		const updatedNodes = filteredGraphNodes.map((graphNode) => {
 			const existingNode = currentNodesMap.get(graphNode.id);
 
-			// Check if port counts changed
-			const prevCounts = portCounts.get(graphNode.id);
-			const newCounts = { inputs: graphNode.inputs.length, outputs: graphNode.outputs.length };
-
-			if (prevCounts && (prevCounts.inputs !== newCounts.inputs || prevCounts.outputs !== newCounts.outputs)) {
+			// New nodes must be measured once their BaseNode DOM and final handle
+			// CSS are mounted. Without this forced pass, SvelteFlow can retain
+			// its provisional 1 × 1 handle bounds and an edge then targets the
+			// top-left of the visible input port instead of its centre.
+			if (!existingNode) {
 				nodesToUpdate.push(graphNode.id);
 			}
-			portCounts.set(graphNode.id, newCounts);
+
+			// Check if the complete port layout changed. The count alone is not
+			// sufficient for dynamic fieldbus handles.
+			const previousLayout = portLayouts.get(graphNode.id);
+			const nextLayout = getPortLayout(graphNode);
+
+			if (previousLayout && !samePortLayout(previousLayout, nextLayout)) {
+				nodesToUpdate.push(graphNode.id);
+			}
+			portLayouts.set(graphNode.id, nextLayout);
 
 			// Check if rotation changed - need to update internals for handle positions
 			if (existingNode) {
@@ -642,23 +678,20 @@
 			} as Node<NodeInstance>;
 		});
 
-		// Clean up port counts for removed nodes
-		for (const id of portCounts.keys()) {
+		// Clean up port layout snapshots for removed nodes
+		for (const id of portLayouts.keys()) {
 			if (!newNodeIds.has(id)) {
-				portCounts.delete(id);
+				portLayouts.delete(id);
 			}
 		}
 
 		blockNodes = updatedNodes;
 
-		// Queue node internal updates for nodes with changed ports/rotation
+		// Queue node internal updates for nodes with changed ports/rotation.
+		// Routing is rebuilt by clearPendingUpdates once SvelteFlow has measured
+		// the refreshed handles.
 		if (nodesToUpdate.length > 0) {
-			pendingNodeUpdates = [...nodesToUpdate];
-			// Recalculate routes for affected nodes after FlowUpdater processes
-			setTimeout(() => {
-				const connections = get(graphStore.connections);
-				routingStore.recalculateRoutesForNodes(new Set(nodesToUpdate), connections, getPortInfo);
-			}, 0);
+			pendingNodeUpdates = [...new Set(nodesToUpdate)];
 		}
 
 		// Mark initial load as complete after first non-empty sync
@@ -861,7 +894,7 @@
 				} else {
 					if (graphStore.getNode(node.id)) {
 						graphStore.removeNode(node.id);
-						portCounts.delete(node.id);
+						portLayouts.delete(node.id);
 					}
 				}
 			});

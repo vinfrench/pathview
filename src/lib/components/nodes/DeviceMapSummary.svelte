@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { base } from '$app/paths';
 	import { graphStore } from '$lib/stores/graph';
 	import { historyStore } from '$lib/stores/history';
 	import { getDeviceMapFromParams } from '$lib/fieldbus/deviceMap';
+	import { resolveDeviceAssetUrl } from '$lib/utils/deviceAssetUrl';
 
 	interface Props {
 		nodeId: string;
@@ -17,11 +17,11 @@
 	});
 	const imageSource = $derived.by(() => {
 		if (!definition) return null;
-		if (definition.assets?.thumbnail) return definition.assets.thumbnail;
-		if (definition.assets?.image) return definition.assets.image;
+		const declaredImage = definition.assets?.image ?? definition.assets?.thumbnail;
+		if (declaredImage) return resolveDeviceAssetUrl(declaredImage);
 		const identity = `${definition.device_info.brand} ${definition.device_info.model}`.toLowerCase();
 		return identity.includes('teledyne') && identity.includes('itrans 2')
-			? `${base}/devices/fixedgas-itrans2-1-large.png`
+			? resolveDeviceAssetUrl('/devices/fixedgas-itrans2-1-large.png')
 			: null;
 	});
 

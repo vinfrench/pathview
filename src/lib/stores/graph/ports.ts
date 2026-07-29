@@ -257,6 +257,30 @@ export function replaceNodePorts(
 
 	const newInputs = createDynamicPorts('input', inputSpecs);
 	const newOutputs = createDynamicPorts('output', outputSpecs);
+	const portsAreUnchanged = (
+		currentPorts: readonly PortInstance[],
+		nextPorts: readonly PortInstance[]
+	): boolean =>
+		currentPorts.length === nextPorts.length &&
+		currentPorts.every((port, index) => {
+			const next = nextPorts[index];
+			return port.id === next.id &&
+				port.key === next.key &&
+				port.nodeId === next.nodeId &&
+				port.name === next.name &&
+				port.direction === next.direction &&
+				port.index === next.index &&
+				port.color === next.color;
+		});
+
+	// Re-importing the same Device Map used to replace otherwise identical
+	// handles. SvelteFlow could then retain the old measurements and attach an
+	// existing edge to a default handle position. Preserve the port objects when
+	// their semantic layout did not actually change.
+	if (portsAreUnchanged(node.inputs, newInputs) && portsAreUnchanged(node.outputs, newOutputs)) {
+		return;
+	}
+
 	const semanticKey = (port: PortInstance): string =>
 		port.key ?? (port.name.toLowerCase() === 'bus'
 			? `bus:${port.direction === 'input' ? 'in' : 'out'}`

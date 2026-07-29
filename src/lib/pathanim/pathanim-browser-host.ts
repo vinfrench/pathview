@@ -300,10 +300,11 @@ export class PathAnimBrowserHost {
 	getGraphOutputs(): ReadonlyMap<string, readonly number[]> {
 		const outputs = new Map<string, readonly number[]>();
 		for (const [nodeId, session] of Object.entries(this.sessions.get())) {
-			outputs.set(nodeId, [
-				session.lastRx ?? 0,
-				session.status === 'connected' ? 1 : 0
-			]);
+			// Serial receive/status values remain available in the communication
+			// manager, but are no longer exposed as graph ports. HID publishes
+			// only its received input report.
+			if (this.configs.get(nodeId)?.kind !== 'hid') continue;
+			outputs.set(nodeId, [session.lastRx ?? 0]);
 		}
 		return outputs;
 	}

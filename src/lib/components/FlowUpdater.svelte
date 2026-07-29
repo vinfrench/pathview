@@ -351,7 +351,14 @@
 					};
 				},
 				value.cursorScreen,
-				screenToFlowPosition
+				screenToFlowPosition,
+				() => {
+					// The fly-in animation temporarily scales the node. Measure
+					// handles only after that transform has been removed, then
+					// rebuild the routing context with the final coordinates.
+					updateNodeInternals(value.nodeId);
+					requestAnimationFrame(onUpdatesProcessed);
+				}
 			);
 		}
 	});

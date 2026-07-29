@@ -287,9 +287,14 @@ Le bloc `Device Map` a été légèrement agrandi et volontairement épuré : il
 ’affiche que le nom complet de l’appareil, puis sa photo en dessous. Les
 informations techniques restent dans le visualisateur afin d’éviter toute
 redondance sur le canevas.
-Pour l’iTrans 2, l’image temporaire est servie depuis `static/devices`. Le modèle
-accepte déjà `assets.image` ou `assets.thumbnail` dans le JSON ; ces propriétés
-prennent priorité sur l’image temporaire.
+Les JSON de démonstration de l’iTrans 2 et du Schneider Electric PM5100 sont
+stockés dans `static/devices`. L’iTrans 2 référence sa photo par une URL locale
+dans `assets.image`, tandis que le PM5100 incorpore directement son PNG sous
+forme de `data:image/png;base64` afin que le JSON soit autonome. Le modèle
+accepte également `assets.thumbnail` ; ces propriétés prennent priorité sur
+l’ancien repli spécifique à l’iTrans 2. Le PM5100 prépare aussi la future prise
+en charge des valeurs occupant plusieurs registres (`float32` et `int64`), qui
+ne sont pas encore décodées par la pile Modbus 16 bits actuelle.
 
 **Décision à préserver :** le choix des ports est stocké dans les paramètres du
 nœud (`_deviceMapExposures`) et fait partie du projet sauvegardé. Les ports ne
@@ -326,14 +331,16 @@ et les ports de signaux utilisent des décalages fixes multiples de 10 px. Le
 placement antérieur en pourcentage, susceptible de produire des coordonnées
 fractionnaires hors grille, a été supprimé.
 
-Le bloc `Serial Device` expose lui aussi une entrée et une sortie `BUS`. Ses
-ports historiques `tx`, `rx` et `connected` conservent leurs index de runtime ;
-la liaison BUS est une représentation topologique et n’est pas injectée dans les
-valeurs PathAnim.
-Les anciens blocs sauvegardés sans ports BUS sont normalisés automatiquement à
-l’affichage. Les identifiants de handles restent compatibles avec SvelteFlow et
-les clés métier stables servent à préserver les connexions lors de la création
-ou suppression de ports de variables.
+Le bloc `Serial Device` est standardisé comme extrémité du PC avec une unique
+sortie `BUS`. Les ports `tx`, `rx`, `connected` et l’ancienne entrée BUS
+symétrique ont été retirés du canevas ; les informations de réception et de
+connexion restent visibles dans le gestionnaire de communication. Le bloc
+adopte le même format compact 120 × 40 px que `USB HID Device`.
+
+Les anciens blocs sauvegardés sont normalisés automatiquement à l’affichage.
+Une connexion déjà placée sur la sortie BUS est préservée grâce à sa clé métier
+stable ; les connexions devenues sans objet sur `tx`, `rx`, `connected` ou
+l’ancienne entrée BUS sont supprimées.
 
 **Zones principales :** bloc Device Map, types et gestion des ports/connexions,
 convertisseur SvelteFlow, arête orthogonale et adaptateur PathAnim.
@@ -483,6 +490,54 @@ doit fournir des visuels préparés sur fond blanc pour garantir un rendu
 homogène.
 
 **Zone principale :** composant de base des nœuds.
+
+### MOD-024 — Stabilité des connexions lors du rechargement d’un Device Map
+
+**État : corrigé et validé dans le fork**
+
+Le rechargement d’un JSON déjà associé à un bloc `Device Map` conserve désormais
+la géométrie de ses connexions, notamment le BUS. Les ports strictement
+identiques ne sont plus recréés inutilement. Lorsqu’un changement réel de ports
+se produit, PathView rafraîchit leurs points d’ancrage avant de recalculer les
+fils.
+
+La mise à jour des données d’un bloc préserve aussi les dimensions mesurées par
+le moteur graphique. Le routeur ne retombe donc plus sur une taille générique
+susceptible de produire un BUS déformé.
+
+La création animée d’un bloc attend désormais la fin de l’effet `fly-in` avant
+de mesurer définitivement ses ports. Auparavant, le facteur d’échelle
+temporaire de l’animation pouvait être mémorisé par SvelteFlow : la pointe d’un
+fil classique visait alors le coin supérieur du port au lieu de son centre. La
+fin de l’animation déclenche maintenant la mesure des handles puis le recalcul
+du routage.
+
+**Zones principales :** synchronisation du canevas, routage et remplacement des
+ports dynamiques.
+
+### MOD-025 — Terminaux de communication épurés et symbole BUS
+
+**État : intégré et validé dans le fork**
+
+Les blocs de communication sont représentés comme les extrémités physiques du
+PC plutôt que comme des blocs de traitement. `Serial Device` ne conserve que
+son raccordement BUS. `USB HID Device` ne conserve que la sortie
+`input report` ; les ports `output report` et `connected` ont été retirés du
+graphe, leurs fonctions restant accessibles au gestionnaire de communication.
+
+Le texte `BUS` n'est plus affiché à côté des ports. Tous les raccordements BUS
+utilisent désormais un connecteur hexagonal horizontal à deux pointes, sans
+modifier leur point d'ancrage ni le routage des fils. Les deux couches du
+connecteur natif PathView sont remplacées, afin que son ancien pentagone ne
+reste pas visible sous la forme BUS.
+
+La résolution des images déclarées dans un Device Map accepte les images
+embarquées en `data:` et ajoute automatiquement le chemin de base de
+déploiement aux chemins relatifs du catalogue. L'image reste donc visible en
+local, après rechargement du projet et lorsque PathView est publié dans un
+sous-répertoire.
+
+**Zones principales :** rendu des nœuds, résolution des médias Device Map.
 
 ## Fonctions envisagées mais non encore réalisées
 

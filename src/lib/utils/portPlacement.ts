@@ -4,7 +4,6 @@ import { G } from '$lib/constants/grid';
 
 export const BUS_PORT_TOP_PX = G.x2;
 const DEVICE_SIGNAL_CENTER_OFFSET_PX = G.px(5);
-const SERIAL_SIGNAL_CENTER_OFFSET_PX = G.x2;
 
 export function isBusPort(port: PortInstance): boolean {
 	return port.key === 'bus:in' ||
@@ -41,12 +40,6 @@ export function getHorizontalEdgePortPosition(
 			DEVICE_SIGNAL_CENTER_OFFSET_PX + getPortOffset(signal.index, signal.total);
 		return `calc(50% + ${offset}px)`;
 	}
-	if (nodeType === 'SerialDevice') {
-		const offset =
-			SERIAL_SIGNAL_CENTER_OFFSET_PX + getPortOffset(signal.index, signal.total);
-		return `calc(50% + ${offset}px)`;
-	}
-
 	return getPortPositionCalc(
 		signal.total > 0 ? signal.index : portIndex,
 		signal.total > 0 ? signal.total : ports.length
@@ -70,10 +63,6 @@ export function getHorizontalEdgePortOffset(
 	if (node.type === 'FieldbusDeviceMap') {
 		return DEVICE_SIGNAL_CENTER_OFFSET_PX + getPortOffset(signal.index, signal.total);
 	}
-	if (node.type === 'SerialDevice') {
-		return SERIAL_SIGNAL_CENTER_OFFSET_PX + getPortOffset(signal.index, signal.total);
-	}
-
 	return getPortOffset(
 		signal.total > 0 ? signal.index : portIndex,
 		signal.total > 0 ? signal.total : ports.length

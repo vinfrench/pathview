@@ -119,9 +119,17 @@
 	const showInputLabels = $derived(nodeShowInputLabels ?? globalShowPortLabels);
 	const showOutputLabels = $derived(nodeShowOutputLabels ?? globalShowPortLabels);
 
+	function shouldShowPortLabel(port: NodeInstance['inputs'][number]): boolean {
+		return !isBusPort(port);
+	}
+
 	// Actual visibility: setting is ON and ports exist (single source of truth)
-	const hasVisibleInputLabels = $derived(showInputLabels && data.inputs.length > 0);
-	const hasVisibleOutputLabels = $derived(showOutputLabels && data.outputs.length > 0);
+	const hasVisibleInputLabels = $derived(
+		showInputLabels && data.inputs.some((port) => shouldShowPortLabel(port))
+	);
+	const hasVisibleOutputLabels = $derived(
+		showOutputLabels && data.outputs.some((port) => shouldShowPortLabel(port))
+	);
 
 
 	// Re-measure node when port labels toggle changes
@@ -248,22 +256,38 @@
 		}
 	});
 
-	// Serial Device joins the same visual fieldbus without changing its tx/rx
-	// runtime indexes. Existing blocks are migrated by port name.
+	// Serial Device is the terminal end of the graphical bus and exposes only
+	// that connector on the canvas.
 	$effect(() => {
 		if (data.type !== COMMUNICATION_TYPES.SERIAL) return;
-		const inputSpecs = [
-			{ key: 'serial:tx', name: 'tx' },
-			{ key: DEVICE_BUS_INPUT_KEY, name: 'BUS', color: DEVICE_BUS_COLOR }
-		];
-		const outputSpecs = [
-			{ key: 'serial:rx', name: 'rx' },
-			{ key: 'serial:connected', name: 'connected' },
+		const inputSpecs: Array<{ key: string; name: string; color?: string }> = [];
+		const outputSpecs: Array<{ key: string; name: string; color?: string }> = [
 			{ key: DEVICE_BUS_OUTPUT_KEY, name: 'BUS', color: DEVICE_BUS_COLOR }
 		];
 		const portMatches = (
 			ports: NodeInstance['inputs'],
 			specs: typeof inputSpecs
+		) => ports.length === specs.length && ports.every((port, index) =>
+			port.key === specs[index].key ||
+			port.name.toLowerCase() === specs[index].name.toLowerCase()
+		);
+		if (!portMatches(data.inputs, inputSpecs) || !portMatches(data.outputs, outputSpecs)) {
+			graphStore.replaceNodePorts(id, inputSpecs, outputSpecs);
+		}
+	});
+
+	// USB HID is also represented as a PC-side terminal. Only the received
+	// report leaves the block; output-report and connection-state are managed
+	// by the communication host rather than exposed as graph ports.
+	$effect(() => {
+		if (data.type !== COMMUNICATION_TYPES.HID) return;
+		const inputSpecs: Array<{ key: string; name: string; color?: string }> = [];
+		const outputSpecs: Array<{ key: string; name: string; color?: string }> = [
+			{ key: 'hid:input-report', name: 'input report' }
+		];
+		const portMatches = (
+			ports: NodeInstance['inputs'],
+			specs: Array<{ key: string; name: string; color?: string }>
 		) => ports.length === specs.length && ports.every((port, index) =>
 			port.key === specs[index].key ||
 			port.name.toLowerCase() === specs[index].name.toLowerCase()
@@ -344,7 +368,8 @@
 			};
 		}
 		if (data.type === COMMUNICATION_TYPES.SERIAL) {
-			return { width: Math.max(calculated.width, G.px(14)), height: Math.max(calculated.height, G.px(10)) };
+			// Match the standard USB HID Device footprint (120 × 40 px).
+			return { width: Math.max(calculated.width, G.px(12)), height: calculated.height };
 		}
 		return calculated;
 	});
@@ -641,24 +666,28 @@
 	     for the currently-hovered handle picks up the node accent color. -->
 	{#if hasVisibleInputLabels}
 		{#each data.inputs as port, i}
-			<span
-				class="port-label"
-				class:hovered={$hoveredHandle?.handleId === port.id}
-				style={portLabelStyle(true, port, i, data.inputs)}
-			>
-				{truncatePortLabel(port.name)}
-			</span>
+			{#if shouldShowPortLabel(port)}
+				<span
+					class="port-label"
+					class:hovered={$hoveredHandle?.handleId === port.id}
+					style={portLabelStyle(true, port, i, data.inputs)}
+				>
+					{truncatePortLabel(port.name)}
+				</span>
+			{/if}
 		{/each}
 	{/if}
 	{#if hasVisibleOutputLabels}
 		{#each data.outputs as port, i}
-			<span
-				class="port-label"
-				class:hovered={$hoveredHandle?.handleId === port.id}
-				style={portLabelStyle(false, port, i, data.outputs)}
-			>
-				{truncatePortLabel(port.name)}
-			</span>
+			{#if shouldShowPortLabel(port)}
+				<span
+					class="port-label"
+					class:hovered={$hoveredHandle?.handleId === port.id}
+					style={portLabelStyle(false, port, i, data.outputs)}
+				>
+					{truncatePortLabel(port.name)}
+				</span>
+			{/if}
 		{/each}
 	{/if}
 
@@ -729,12 +758,6 @@
 		color: var(--pathanim-accent);
 	}
 
-	:global(.handle-bus) {
-		width: 10px !important;
-		height: 10px !important;
-		border-color: #0f9f9a !important;
-		background: #d9f5f2 !important;
-	}
 	/* Shape variants - set both border-radius and custom property for inner clipping */
 	.shape-pill {
 		--node-radius: 20px;
@@ -1116,6 +1139,46 @@
 	}
 	:global(.node[data-rotation="3"] .svelte-flow__handle::after) {
 		clip-path: path('M 3.57 0.98 L 5.43 2.85 Q 6.00 3.41 6.00 4.21 L 6.00 7.20 Q 6.00 8.00 5.20 8.00 L 0.80 8.00 Q 0.00 8.00 0.00 7.20 L 0.00 4.21 Q 0.00 3.41 0.57 2.85 L 2.43 0.98 Q 3.00 0.41 3.57 0.98 Z');
+	}
+
+	/* BUS connector: override both native hollow-arrow layers. This block must
+	 * stay after the generic handle rules above so no pentagon remains visible. */
+	:global(.node .svelte-flow__handle.handle-bus) {
+		width: 18px !important;
+		height: 10px !important;
+		background: transparent !important;
+		clip-path: none !important;
+	}
+
+	:global(.node .svelte-flow__handle.handle-bus::before) {
+		content: '' !important;
+		display: block !important;
+		inset: 0 !important;
+		background: #0f9f9a !important;
+		clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%) !important;
+		filter: none !important;
+	}
+
+	:global(.node .svelte-flow__handle.handle-bus::after) {
+		content: '' !important;
+		display: block !important;
+		inset: 2px !important;
+		background: var(--surface-raised) !important;
+		clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%) !important;
+		pointer-events: none;
+	}
+
+	:global(.node[data-rotation="1"] .svelte-flow__handle.handle-bus),
+	:global(.node[data-rotation="3"] .svelte-flow__handle.handle-bus) {
+		width: 10px !important;
+		height: 18px !important;
+	}
+
+	:global(.node[data-rotation="1"] .svelte-flow__handle.handle-bus::before),
+	:global(.node[data-rotation="1"] .svelte-flow__handle.handle-bus::after),
+	:global(.node[data-rotation="3"] .svelte-flow__handle.handle-bus::before),
+	:global(.node[data-rotation="3"] .svelte-flow__handle.handle-bus::after) {
+		clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%) !important;
 	}
 
 	/* Plot preview popup - base styles */

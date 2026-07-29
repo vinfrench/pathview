@@ -1,0 +1,264 @@
+{
+    "schema_version": "1.0",
+    "device_info": {
+        "brand": "Teledyne Oldham",
+        "model": "iTrans 2",
+        "category": "Gas Detector",
+        "description": "Détecteur de gaz fixe intelligent simple/double canal."
+    },
+    "assets": {
+        "image": "/devices/fixedgas-itrans2-1-large.png"
+    },
+    "supported_protocols": [
+        "modbus_rtu"
+    ],
+    "connection_settings": {
+        "modbus_rtu": {
+            "default_baud_rate": 9600,
+            "default_parity": "None",
+            "default_stop_bits": 1,
+            "default_data_bits": 8,
+            "default_slave_id": 1
+        }
+    },
+    "variables": [
+        {
+            "id": "sensor_type",
+            "name": "Sensor Type",
+            "description": "Code type d'appareil (Octet de poids fort MSB du registre 100)",
+            "data_type": "uint8",
+            "unit": "-",
+            "access": "read_write",
+            "scale_factor": 1.0,
+            "mapping": {
+                "modbus": {
+                    "address_dec": 100,
+                    "function_code": "FC03 / FC06",
+                    "word_order": "big_endian",
+                    "byte_target": "msb"
+                }
+            },
+            "enum_values": [
+                {
+                    "value": 3,
+                    "label": "BBIR (Broadband Infrared)"
+                },
+                {
+                    "value": 4,
+                    "label": "TOX (Toxic)"
+                },
+                {
+                    "value": 5,
+                    "label": "OXY (Oxygen)"
+                },
+                {
+                    "value": 6,
+                    "label": "AAW (Toxic 2)"
+                },
+                {
+                    "value": 7,
+                    "label": "CAT (Catalytic)"
+                }
+            ]
+        },
+        {
+            "id": "sensor_address",
+            "name": "Sensor Modbus Address",
+            "description": "Adresse Modbus esclave du capteur (Octet de poids faible LSB du registre 100)",
+            "data_type": "uint8",
+            "unit": "-",
+            "access": "read_write",
+            "scale_factor": 1.0,
+            "mapping": {
+                "modbus": {
+                    "address_dec": 100,
+                    "function_code": "FC03 / FC06",
+                    "word_order": "big_endian",
+                    "byte_target": "lsb"
+                }
+            }
+        },
+        {
+            "id": "gas_reading",
+            "name": "Gas Concentration Reading",
+            "description": "Mesure de gaz instantanée (ppm ou %)",
+            "data_type": "int16",
+            "unit": "ppm/%",
+            "access": "read_only",
+            "scale_factor": 1.0,
+            "mapping": {
+                "modbus": {
+                    "address_dec": 101,
+                    "function_code": "FC03",
+                    "word_order": "big_endian"
+                }
+            }
+        },
+        {
+            "id": "decimal_locator",
+            "name": "Decimal Placement Locator",
+            "description": "Nombre d'emplacements décimaux pour la mesure (Octet de poids fort MSB du registre 102)",
+            "data_type": "uint8",
+            "unit": "-",
+            "access": "read_only",
+            "scale_factor": 1.0,
+            "mapping": {
+                "modbus": {
+                    "address_dec": 102,
+                    "function_code": "FC03",
+                    "word_order": "big_endian",
+                    "byte_target": "msb"
+                }
+            }
+        },
+        {
+            "id": "gas_type",
+            "name": "Gas Type Code",
+            "description": "Code d'identification du gaz mesuré (Octet de poids faible LSB du registre 102)",
+            "data_type": "uint8",
+            "unit": "-",
+            "access": "read_only",
+            "scale_factor": 1.0,
+            "mapping": {
+                "modbus": {
+                    "address_dec": 102,
+                    "function_code": "FC03",
+                    "word_order": "big_endian",
+                    "byte_target": "lsb"
+                }
+            },
+            "enum_values": [
+                {
+                    "value": 1,
+                    "label": "CO (Carbon Monoxide)"
+                },
+                {
+                    "value": 2,
+                    "label": "H2S (Hydrogen Sulfide)"
+                },
+                {
+                    "value": 3,
+                    "label": "SO2 (Sulfur Dioxide)"
+                },
+                {
+                    "value": 4,
+                    "label": "NO2 (Nitrogen Dioxide)"
+                },
+                {
+                    "value": 5,
+                    "label": "Cl2 (Chlorine)"
+                },
+                {
+                    "value": 6,
+                    "label": "ClO2 (Chlorine Dioxide)"
+                },
+                {
+                    "value": 7,
+                    "label": "HCN (Hydrogen Cyanide)"
+                },
+                {
+                    "value": 8,
+                    "label": "PH3 (Phosphine)"
+                },
+                {
+                    "value": 9,
+                    "label": "H2 (Hydrogen)"
+                },
+                {
+                    "value": 11,
+                    "label": "CO2 (Carbon Dioxide)"
+                },
+                {
+                    "value": 12,
+                    "label": "NO (Nitric Oxide)"
+                },
+                {
+                    "value": 13,
+                    "label": "NH3 (Ammonia)"
+                },
+                {
+                    "value": 14,
+                    "label": "HCl (Hydrogen Chloride)"
+                }
+            ]
+        },
+        {
+            "id": "status_bits",
+            "name": "Status Alarm and Fault Bits",
+            "description": "Registre d'état des alarmes et des pannes",
+            "data_type": "uint16",
+            "unit": "bits",
+            "access": "read_only",
+            "scale_factor": 1.0,
+            "mapping": {
+                "modbus": {
+                    "address_dec": 105,
+                    "function_code": "FC03",
+                    "word_order": "big_endian"
+                }
+            },
+            "bit_fields": [
+                {
+                    "bit": 0,
+                    "name": "low_alarm",
+                    "label": "Low Alarm Active"
+                },
+                {
+                    "bit": 1,
+                    "name": "high_alarm",
+                    "label": "High Alarm Active"
+                },
+                {
+                    "bit": 2,
+                    "name": "failed_sensor",
+                    "label": "Failed Sensor Fault"
+                },
+                {
+                    "bit": 3,
+                    "name": "over_range",
+                    "label": "Over-Range Fault"
+                },
+                {
+                    "bit": 4,
+                    "name": "cal_fault",
+                    "label": "Calibration Fault"
+                },
+                {
+                    "bit": 5,
+                    "name": "zero_fault",
+                    "label": "Zero Fault"
+                },
+                {
+                    "bit": 6,
+                    "name": "config_fault",
+                    "label": "Configuration Fault"
+                },
+                {
+                    "bit": 11,
+                    "name": "missing_sensor",
+                    "label": "Missing Sensor"
+                },
+                {
+                    "bit": 12,
+                    "name": "five_volt_fault",
+                    "label": "5 Volt Fault"
+                },
+                {
+                    "bit": 13,
+                    "name": "power_fault",
+                    "label": "Power Fault"
+                },
+                {
+                    "bit": 14,
+                    "name": "loop_shorted",
+                    "label": "Current Loop Shorted"
+                },
+                {
+                    "bit": 15,
+                    "name": "loop_open",
+                    "label": "Current Loop Open"
+                }
+            ]
+        }
+    ]
+}

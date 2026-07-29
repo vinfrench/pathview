@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { base } from '$app/paths';
 	import { onDestroy } from 'svelte';
 	import { graphStore } from '$lib/stores/graph';
 	import { historyStore } from '$lib/stores/history';
@@ -33,6 +32,7 @@
 	} from '$lib/fieldbus/deviceMap';
 	import DialogShell from './shared/DialogShell.svelte';
 	import Icon from '$lib/components/icons/Icon.svelte';
+	import { resolveDeviceAssetUrl } from '$lib/utils/deviceAssetUrl';
 
 	type ViewMode = 'map' | 'table';
 	type SelectedItem =
@@ -64,11 +64,11 @@
 	);
 	const imageSource = $derived.by(() => {
 		if (!definition) return null;
-		if (definition.assets?.image) return definition.assets.image;
-		if (definition.assets?.thumbnail) return definition.assets.thumbnail;
+		const declaredImage = definition.assets?.image ?? definition.assets?.thumbnail;
+		if (declaredImage) return resolveDeviceAssetUrl(declaredImage);
 		const identity = `${definition.device_info.brand} ${definition.device_info.model}`.toLowerCase();
 		return identity.includes('teledyne') && identity.includes('itrans 2')
-			? `${base}/devices/fixedgas-itrans2-1-large.png`
+			? resolveDeviceAssetUrl('/devices/fixedgas-itrans2-1-large.png')
 			: null;
 	});
 

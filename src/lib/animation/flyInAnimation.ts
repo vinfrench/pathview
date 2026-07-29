@@ -51,7 +51,8 @@ export function runFlyInAnimation(
 	targetPosition: { x: number; y: number },
 	getViewport: () => ViewportInfo,
 	cursorScreen?: { x: number; y: number } | null,
-	screenToFlow?: (pos: { x: number; y: number }) => { x: number; y: number }
+	screenToFlow?: (pos: { x: number; y: number }) => { x: number; y: number },
+	onComplete?: () => void
 ): void {
 	let flyFromX: number;
 	let flyFromY: number;
@@ -114,6 +115,7 @@ export function runFlyInAnimation(
 				nodeEl.style.removeProperty('--fly-from-y');
 				nodeEl.style.removeProperty('--assembly-duration');
 				nodeEl.style.removeProperty('--assembly-delay');
+				onComplete?.();
 			}, CONFIG.duration + 50);
 		});
 	}
