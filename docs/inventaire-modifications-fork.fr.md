@@ -11,6 +11,9 @@ le projet PathView officiel et ce fork. Son objectif est de permettre :
 Pour les détails d’implémentation, consulter
 `docs/fieldbus-animation-communication-handover.fr.md`.
 
+Pour les travaux en suspens, les orientations futures et les opportunités,
+consulter `docs/feuille-de-route-pathanim.fr.md`.
+
 ## Référence de départ
 
 | Élément | Valeur |
