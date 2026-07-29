@@ -23,13 +23,21 @@
 		pendingUpdates: string[];
 		onUpdatesProcessed: () => void;
 		edges?: { id: string }[];
+		/** True while SvelteFlow owns a node drag gesture. */
+		nodeDragActive?: boolean;
 		/** The canvas doesn't fill the window (e.g. landing preview tile) —
 		 *  the panel-padding fitView math is window-based, so use SvelteFlow's
 		 *  native fitView against the actual canvas dimensions instead. */
 		embedded?: boolean;
 	}
 
-	let { pendingUpdates, onUpdatesProcessed, edges = [], embedded = false }: Props = $props();
+	let {
+		pendingUpdates,
+		onUpdatesProcessed,
+		edges = [],
+		embedded = false,
+		nodeDragActive = false
+	}: Props = $props();
 
 	const { getNodes, getEdges, fitView, zoomIn, zoomOut, getViewport, setViewport, screenToFlowPosition } = useSvelteFlow();
 	const updateNodeInternals = useUpdateNodeInternals();
@@ -276,6 +284,7 @@
 	// This ensures positions are saved even without explicit drag stop
 	$effect(() => {
 		const interval = setInterval(() => {
+			if (nodeDragActive) return;
 			const flowNodes = getNodes();
 			flowNodes.forEach((node) => {
 				if (node.position) {

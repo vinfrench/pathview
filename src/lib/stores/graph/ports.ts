@@ -222,6 +222,105 @@ function removePort(nodeId: string, direction: PortDirection, syncFollowUp = fal
 	return true;
 }
 
+export interface NodePortSpec {
+	key: string;
+	name: string;
+	color?: string;
+}
+
+/**
+ * Atomically replace a node's dynamic ports while preserving connections by
+ * stable port id. Connections whose exposed field disappeared are removed;
+ * surviving connections are remapped to their new index.
+ */
+export function replaceNodePorts(
+	nodeId: string,
+	inputSpecs: readonly NodePortSpec[],
+	outputSpecs: readonly NodePortSpec[]
+): void {
+	const graph = getCurrentGraph();
+	const node = graph.nodes.get(nodeId);
+	if (!node) return;
+
+	const createDynamicPorts = (
+		direction: PortDirection,
+		specs: readonly NodePortSpec[]
+	): PortInstance[] => specs.map((spec, index) => ({
+		id: HANDLE_ID[direction](nodeId, index),
+		key: spec.key,
+		nodeId,
+		name: spec.name,
+		direction,
+		index,
+		color: spec.color ?? PORT_COLORS.default
+	}));
+
+	const newInputs = createDynamicPorts('input', inputSpecs);
+	const newOutputs = createDynamicPorts('output', outputSpecs);
+	const semanticKey = (port: PortInstance): string =>
+		port.key ?? (port.name.toLowerCase() === 'bus'
+			? `bus:${port.direction === 'input' ? 'in' : 'out'}`
+			: port.id);
+	const indexPorts = (ports: readonly PortInstance[]): Map<string, number> => {
+		const result = new Map<string, number>();
+		for (const port of ports) {
+			result.set(semanticKey(port), port.index);
+			result.set(`name:${port.direction}:${port.name.toLowerCase()}`, port.index);
+		}
+		return result;
+	};
+	const findPortIndex = (index: ReadonlyMap<string, number>, port: PortInstance): number | undefined =>
+		index.get(semanticKey(port)) ?? index.get(`name:${port.direction}:${port.name.toLowerCase()}`);
+	const inputIndexByKey = indexPorts(newInputs);
+	const outputIndexByKey = indexPorts(newOutputs);
+	const removedConnectionIds = new Set<string>();
+
+	for (const connection of graph.connections) {
+		if (connection.targetNodeId === nodeId) {
+			const oldPort = node.inputs[connection.targetPortIndex];
+			if (!oldPort || findPortIndex(inputIndexByKey, oldPort) === undefined) removedConnectionIds.add(connection.id);
+		}
+		if (connection.sourceNodeId === nodeId) {
+			const oldPort = node.outputs[connection.sourcePortIndex];
+			if (!oldPort || findPortIndex(outputIndexByKey, oldPort) === undefined) removedConnectionIds.add(connection.id);
+		}
+	}
+	for (const connectionId of removedConnectionIds) {
+		const connection = graph.connections.find((item) => item.id === connectionId);
+		if (connection?.kind !== 'bus') queueRemoveConnection(connectionId);
+	}
+
+	const replaceNode = (candidate: NodeInstance): NodeInstance =>
+		candidate.id === nodeId
+			? { ...candidate, inputs: newInputs, outputs: newOutputs }
+			: candidate;
+
+	updateCurrentNodesAndConnections(
+		nodes => {
+			const current = nodes.get(nodeId);
+			if (!current) return nodes;
+			const updated = new Map(nodes);
+			updated.set(nodeId, replaceNode(current));
+			return updated;
+		},
+		nodes => nodes.map(replaceNode),
+		connections => connections.flatMap(connection => {
+			if (removedConnectionIds.has(connection.id)) return [];
+			let updated = connection;
+			if (connection.targetNodeId === nodeId) {
+				const oldPort = node.inputs[connection.targetPortIndex];
+				const newIndex = oldPort ? findPortIndex(inputIndexByKey, oldPort) : undefined;
+				if (newIndex !== undefined) updated = { ...updated, targetPortIndex: newIndex };
+			}
+			if (connection.sourceNodeId === nodeId) {
+				const oldPort = node.outputs[connection.sourcePortIndex];
+				const newIndex = oldPort ? findPortIndex(outputIndexByKey, oldPort) : undefined;
+				if (newIndex !== undefined) updated = { ...updated, sourcePortIndex: newIndex };
+			}
+			return [updated];
+		})
+	);
+}
 // ==================== PUBLIC API ====================
 
 /**
@@ -333,11 +432,7 @@ export function syncPortNamesFromLabels(
 }
 
 /**
- * Rename a single port. For regular nodes this writes the new name into
- * `node.{inputs|outputs}[index].name`. For Interface nodes, port names are
- * derived from the parent Subsystem at read time, so we write to the parent
- * instead (with the direction flipped, because Interface input ↔ Subsystem
- * output).
+ * Rename a single port on a regular node or its parent Subsystem interface.
  */
 export function updateNodePortName(
 	nodeId: string,

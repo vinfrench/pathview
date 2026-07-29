@@ -137,7 +137,6 @@
 
 	// Handle drag start
 	function handleDragStart(event: DragEvent, nodeType: NodeTypeDefinition) {
-		hideDetailNow();
 		isDragging = true;
 		if (event.dataTransfer) {
 			event.dataTransfer.setData('application/pathview-node', nodeType.type);
@@ -157,6 +156,10 @@
 
 	// Handle drag end
 	function handleDragEnd() {
+		// Keep the panel geometry stable while the browser owns the native
+		// drag gesture. Collapsing the hover detail during dragstart can move
+		// the source element and leave the pointer capture in a stuck state.
+		hideDetailNow();
 		// Reset after a short delay to prevent click from firing
 		setTimeout(() => {
 			isDragging = false;

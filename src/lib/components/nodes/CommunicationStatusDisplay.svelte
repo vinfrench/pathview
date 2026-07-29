@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { communicationManager } from '$lib/communication/manager';
+	import { communicationManager } from '$lib/pathanim';
 
 	interface Props {
 		nodeId: string;

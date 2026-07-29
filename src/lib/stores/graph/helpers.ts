@@ -17,7 +17,7 @@ export { generateId };
 export function createPorts(
 	nodeId: string,
 	direction: 'input' | 'output',
-	portDefs: { name: string; color?: string }[]
+	portDefs: { name: string; color?: string; key?: string }[]
 ): PortInstance[] {
 	return portDefs.map((def, index) => ({
 		id: `${nodeId}-${direction}-${index}`,
@@ -25,7 +25,8 @@ export function createPorts(
 		name: def.name,
 		direction,
 		index,
-		color: def.color || PORT_COLORS.default
+		color: def.color || PORT_COLORS.default,
+		...(def.key ? { key: def.key } : {})
 	}));
 }
 
@@ -187,12 +188,12 @@ export function cloneNode(
 		inputs: createPorts(
 			newId,
 			'input',
-			node.inputs.map((p) => ({ name: p.name, color: p.color }))
+			node.inputs.map((p) => ({ name: p.name, color: p.color, key: p.key }))
 		),
 		outputs: createPorts(
 			newId,
 			'output',
-			node.outputs.map((p) => ({ name: p.name, color: p.color }))
+			node.outputs.map((p) => ({ name: p.name, color: p.color, key: p.key }))
 		),
 		// Deep clone params to avoid shared references
 		params: structuredClone(node.params),

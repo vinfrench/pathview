@@ -4,12 +4,42 @@ import { nodeRegistry } from './registry';
 export const FIELDBUS_REGISTRY_ID = 'fieldbus';
 export const FIELDBUS_CATEGORY = 'Fieldbus';
 export const FIELDBUS_REGISTER_MONITOR = 'FieldbusRegisterMonitor';
+export const FIELDBUS_DEVICE_MAP = 'FieldbusDeviceMap';
 
 /**
  * First browser-side Fieldbus consumer. It intentionally remains protocol
  * agnostic: later, its register metadata can be populated from a device JSON.
  */
 export function registerFieldbusNodes(): void {
+	nodeRegistry.register(
+		defineNode({
+			type: FIELDBUS_DEVICE_MAP,
+			name: 'Device Map',
+			category: FIELDBUS_CATEGORY,
+			executionDomain: 'fieldbus',
+			blockClass: FIELDBUS_DEVICE_MAP,
+			description:
+				'Imports a device JSON definition and displays its fieldbus memory map.',
+			inputs: ['BUS'],
+			outputs: ['BUS'],
+			minInputs: 1,
+			maxInputs: 256,
+			minOutputs: 1,
+			maxOutputs: 256,
+			shape: 'rect',
+			params: {
+				deviceAddress: {
+					type: 'integer',
+					default: 1,
+					min: 1,
+					max: 247,
+					description: 'Device address on the fieldbus'
+				}
+			}
+		}),
+		FIELDBUS_REGISTRY_ID
+	);
+
 	nodeRegistry.register(
 		defineNode({
 			type: FIELDBUS_REGISTER_MONITOR,

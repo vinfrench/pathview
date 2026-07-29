@@ -25,6 +25,7 @@
 	import PlotOptionsDialog from '$lib/components/dialogs/PlotOptionsDialog.svelte';
 	import SearchDialog from '$lib/components/dialogs/SearchDialog.svelte';
 	import CommunicationManagerDialog from '$lib/components/dialogs/CommunicationManagerDialog.svelte';
+	import DeviceMapDialog from '$lib/components/dialogs/DeviceMapDialog.svelte';
 	import ResizablePanel from '$lib/components/ResizablePanel.svelte';
 	import SubsystemBreadcrumb from '$lib/components/SubsystemBreadcrumb.svelte';
 	import Icon from '$lib/components/icons/Icon.svelte';
@@ -67,9 +68,12 @@
 	import { startGuidedTour } from '$lib/tours';
 	import type { TourId } from '$lib/tours/types';
 	import { searchDialogStore } from '$lib/stores/searchDialog';
-	import { communicationManager } from '$lib/communication/manager';
-	import { animationClock, formatAnimationTime } from '$lib/stores/animationClock';
-	import { startAnimationRuntime } from '$lib/animation/runtime';
+	import {
+		animationClock,
+		communicationManager,
+		formatAnimationTime,
+		startPathAnimRuntime
+	} from '$lib/pathanim';
 
 	// Theme toggle button ref for the radial transition origin (keyboard shortcut)
 	let themeToggleBtn: HTMLButtonElement;
@@ -560,7 +564,7 @@
 	const continueTooltip = { text: "Continue", shortcut: "Shift+Enter" };
 
 	onMount(() => {
-		const cleanupAnimationRuntime = startAnimationRuntime();
+		const cleanupAnimationRuntime = startPathAnimRuntime();
 
 		// Graph already populated at mount means we arrived via SPA navigation
 		// from the landing page (hero preview or recent file). The landing
@@ -1867,6 +1871,9 @@
 	/>
 	<SearchDialog open={$searchDialogStore} onClose={() => searchDialogStore.close()} />
 	<PlotOptionsDialog open={showPlotOptionsDialog} onClose={() => showPlotOptionsDialog = false} traces={resultTraces} />
+
+	<!-- Device Map viewer/import dialog -->
+	<DeviceMapDialog />
 
 	<!-- Block Properties Dialog -->
 	<BlockPropertiesDialog />

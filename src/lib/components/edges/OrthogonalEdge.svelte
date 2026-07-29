@@ -23,6 +23,7 @@
 	import { hoveredHandle, selectedNodeHighlight } from '$lib/stores/hoveredHandle';
 	import { routingStore, type PortInfo } from '$lib/stores/routing';
 	import { historyStore } from '$lib/stores/history';
+	import { animationClock, type PathAnimClockStatus } from '$lib/pathanim';
 	import { screenToFlow } from '$lib/utils/viewUtils';
 	import { GRID_SIZE, EDGE_SOURCE_OFFSET, EDGE_TARGET_OFFSET, EDGE_CORNER_RADIUS } from '$lib/routing/constants';
 	import type { RouteResult, Direction } from '$lib/routing';
@@ -170,11 +171,16 @@
 	let selectedNode = $state<{ nodeId: string; color?: string } | null>(null);
 	const unsubscribeSelected = selectedNodeHighlight.subscribe((s) => (selectedNode = s));
 
+	const isBus = $derived(data?.kind === 'bus');
+	let animationStatus = $state<PathAnimClockStatus>('stopped');
+	const unsubscribeAnimationClock = animationClock.subscribe((clock) => (animationStatus = clock.status));
+
 	// Cleanup all subscriptions on destroy
 	onDestroy(() => {
 		if (unsubscribeRoute) unsubscribeRoute();
 		unsubscribeHovered();
 		unsubscribeSelected();
+		unsubscribeAnimationClock();
 	});
 
 	const isHoverHighlighted = $derived(() => {
@@ -202,7 +208,7 @@
 	// Source: small inset from handle edge
 	// Target: larger offset to leave room for arrowhead
 	const sourceOffset = EDGE_SOURCE_OFFSET;
-	const targetOffset = EDGE_TARGET_OFFSET;
+	const targetOffset = $derived(isBus ? EDGE_SOURCE_OFFSET : EDGE_TARGET_OFFSET);
 
 	// Adjusted source position based on handle direction
 	const adjustedSource = $derived(() => {
@@ -520,7 +526,12 @@
 	});
 </script>
 
-<g class:highlighted={isHighlighted()} style="--highlight-color: {highlightColor()}">
+<g
+	class:highlighted={isHighlighted()}
+	class:bus-edge={isBus}
+	class:bus-running={isBus && animationStatus === 'running'}
+	style="--highlight-color: {highlightColor()}"
+>
 	<BaseEdge {id} path={pathInfo().path} {style} />
 
 	<!-- User waypoint markers (always in DOM, visibility controlled by derived state) -->
@@ -553,20 +564,36 @@
 		{/each}
 	</g>
 
-	<!-- Arrow at the end - offset forward 5px to reach target handle tip -->
-	<g
-		transform="translate({endArrow().x}, {endArrow().y}) rotate({endArrow().angle}) translate(5, 0)"
-	>
-		<path
-			d="M -5 -2.5 L -1 -0.5 Q 0 0 -1 0.5 L -5 2.5 Q -6 3 -6 2 L -6 -2 Q -6 -3 -5 -2.5 Z"
-			class="edge-arrow"
-			class:selected
-			class:highlighted={isHighlighted()}
-		/>
-	</g>
+	{#if !isBus}
+		<!-- Arrow at the end - offset forward 5px to reach target handle tip -->
+		<g
+			transform="translate({endArrow().x}, {endArrow().y}) rotate({endArrow().angle}) translate(5, 0)"
+		>
+			<path
+				d="M -5 -2.5 L -1 -0.5 Q 0 0 -1 0.5 L -5 2.5 Q -6 3 -6 2 L -6 -2 Q -6 -3 -5 -2.5 Z"
+				class="edge-arrow"
+				class:selected
+				class:highlighted={isHighlighted()}
+			/>
+		</g>
+	{/if}
 </g>
 
 <style>
+	.bus-edge :global(.svelte-flow__edge-path) {
+		stroke: #0f9f9a !important;
+		stroke-width: 3px !important;
+		stroke-dasharray: 9 7;
+		stroke-linecap: round;
+	}
+
+	.bus-edge.bus-running :global(.svelte-flow__edge-path) {
+		animation: fieldbus-flow 0.75s linear infinite;
+	}
+
+	@keyframes fieldbus-flow {
+		to { stroke-dashoffset: -32; }
+	}
 	.edge-arrow {
 		fill: var(--edge);
 		stroke: none;

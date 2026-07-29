@@ -85,6 +85,7 @@ export const graphStore = {
 	addOutputPort: ports.addOutputPort,
 	removeOutputPort: ports.removeOutputPort,
 	updateNodePortName: ports.updateNodePortName,
+	replaceNodePorts: ports.replaceNodePorts,
 
 	// ==================== ANNOTATION OPERATIONS ====================
 	addAnnotation: annotations.addAnnotation,

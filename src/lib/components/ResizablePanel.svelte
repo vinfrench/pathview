@@ -26,9 +26,10 @@
 		toolbar?: import('svelte').Snippet;
 		footer?: import('svelte').Snippet;
 		children?: import('svelte').Snippet;
-		/** Optional second column rendered next to the main content. When set
-		 *  AND `rightColumnActive` is true, the panel body splits into two
-		 *  columns; otherwise the panel layout is unchanged. */
+		/** Optional second column rendered next to the main content. The panel
+		 *  body keeps the same two-column-capable flex layout whether this
+		 *  column is active or not, so toggling hover details cannot disturb
+		 *  the main content's scroll position. */
 		rightColumn?: import('svelte').Snippet;
 		/** Controls whether the right column is currently rendered. Lets the
 		 *  parent define the snippet up front but defer the layout split until
@@ -244,7 +245,11 @@
 			{@render toolbar()}
 		</div>
 	{/if}
-	<div class="panel-body" class:split={showRightColumn}>
+	<div
+		class="panel-body"
+		class:split={showRightColumn}
+		class:has-right-column={!!rightColumn}
+	>
 		<div class="panel-content">
 			{@render children?.()}
 		</div>
@@ -350,13 +355,7 @@
 		border-bottom: 1px solid var(--border);
 	}
 
-	/* When the panel has no second column, panel-body is layout-transparent,
-	 * so children sit in resizable-panel's column flex exactly like before. */
 	.panel-body {
-		display: contents;
-	}
-
-	.panel-body.split {
 		display: flex;
 		flex-direction: row;
 		flex: 1;
@@ -372,8 +371,12 @@
 		min-height: 0;
 	}
 
-	.panel-body.split .panel-content {
+	.panel-body.has-right-column .panel-content {
 		min-width: 0;
+		/* Library-like children own their vertical scroll. Keeping this
+		 * wrapper non-scrollable avoids nested scroll positions while the
+		 * optional detail column appears and disappears. */
+		overflow: hidden;
 	}
 
 	.panel-right {

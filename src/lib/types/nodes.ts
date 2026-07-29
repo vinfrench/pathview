@@ -23,6 +23,8 @@ export interface PortInstance {
 	direction: PortDirection;
 	index: number;
 	color: string;
+	/** Stable semantic identity for dynamically rebuilt ports. */
+	key?: string;
 }
 
 /** Parameter type annotation (mirrors Python type hints) */
@@ -140,6 +142,7 @@ export interface Connection {
 	sourcePortIndex: number;
 	targetNodeId: string;
 	targetPortIndex: number;
+	kind?: 'signal' | 'bus';
 	waypoints?: Waypoint[]; // Optional - empty/undefined means auto-route entire path
 }
 

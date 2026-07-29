@@ -3,8 +3,12 @@
 > État du prototype au 26 juillet 2026  
 > Dépôt de travail : `https://github.com/vinfrench/pathview.git`  
 > Dépôt amont : `https://github.com/pathsim/pathview.git`  
-> Branche de travail : `feature/webserial-poc`  
+> Branche de travail : `refactor/pathanim-architecture`
+>
 > Version PathView de départ : `0.16.1`
+>
+> Mise à jour architecture : le moteur navigateur est désormais isolé dans
+> `src/lib/pathanim` selon le découpage Core / Browser Host / Adapter.
 
 ## 1. Objet du projet
 
@@ -95,7 +99,7 @@ Pour cinq sources d'animation, la définition graphique et les paramètres sont 
 
 ### 4.1 Fichier
 
-`src/lib/stores/animationClock.ts`
+`src/lib/pathanim/pathanim-browser-host.ts`
 
 ### 4.2 État
 
@@ -154,9 +158,9 @@ ou les équivalents `pause()` et `stop()`. L'horloge cadence donc aussi l'échan
 
 ### 5.1 Fichiers
 
-- `src/lib/animation/runtime.ts`
-- `src/lib/animation/values.ts`
-- `src/lib/animation/index.ts`
+- `src/lib/pathanim/pathanim-core.ts`
+- `src/lib/pathanim/pathanim-adapter.ts`
+- `src/lib/pathanim/index.ts`
 
 ### 5.2 Cycle d'un tick
 
@@ -186,7 +190,7 @@ Le prototype transporte donc uniquement des scalaires JavaScript de type `number
 
 ### 5.3 Durée de vie
 
-`startAnimationRuntime()` est appelé dans le `onMount()` de la page éditeur. La fonction utilise un comptage de références et retourne une fonction de nettoyage. L'abonnement à l'horloge est supprimé lorsque le dernier utilisateur du runtime est démonté.
+`startPathAnimRuntime()` est appelé dans le `onMount()` de la page éditeur. La fonction utilise un comptage de références et retourne une fonction de nettoyage. L'abonnement à l'horloge est supprimé lorsque le dernier utilisateur du runtime est démonté.
 
 ## 6. Toolbox `Animation Sources`
 
@@ -298,12 +302,86 @@ Le composant lit l'entrée `nodeId:0` dans `animationValuesStore` et l'affiche d
 
 Ce bloc est volontairement indépendant de Modbus. Il constitue seulement une preuve qu'une valeur venant d'une source Animation ou Communication peut atteindre un consommateur Fieldbus.
 
+### 7.3 Bloc `Device Map` et visualiseur JSON
+
+Type interne : `FieldbusDeviceMap`, affiché comme `Device Map`.
+
+Le bloc représente une instance d’appareil et sert à importer puis explorer sa
+map mémoire. Un double-clic ouvre un dialogue spécialisé, distinct du dialogue
+générique des propriétés.
+
+L’import :
+
+1. lit un fichier JSON local depuis un geste utilisateur ;
+2. vérifie la présence des informations appareil, protocoles et variables ;
+3. vérifie les identifiants uniques, adresses Modbus et positions de bits ;
+4. stocke l’objet JSON validé dans le paramètre interne `_deviceMap` du nœud ;
+5. stocke le nom du fichier dans `_deviceMapFileName`.
+
+Ces données internes sont sérialisées avec le graphe `.pvm`. Le fichier JSON
+externe n’est donc pas nécessaire pour rouvrir le diagramme. Le remplacement du
+JSON produit une mutation enregistrée dans l’historique Undo/Redo.
+
+Le visualiseur propose :
+
+- une vue graphique par registre de 16 bits ;
+- le placement automatique des champs MSB et LSB ;
+- une cellule par bit pour les `bit_fields` ;
+- l’identification des bits réservés ;
+- une vue tabulaire ;
+- un inspecteur pour le type, l’accès, le code fonction, l’unité, le facteur
+  d’échelle et les énumérations ;
+- la valeur courante détenue par PathAnim ;
+- les commandes `Piloter` et `Observer` pour exposer uniquement les champs utiles.
+
+Aucun port n’est créé par défaut. `Piloter` ajoute une entrée et `Observer` une
+sortie pour la variable ou le bit nommé sélectionné. Cette liste est stockée dans
+`_deviceMapExposures`. Le remplacement atomique des ports les identifie par le
+champ métier, afin qu’une suppression ou un changement d’ordre ne déplace jamais
+un câble vers un autre registre.
+
+Le cœur PathAnim conserve un état numérique par variable. Une source Animation
+reliée à une entrée `Piloter` modifie cet état à chaque tick ; une sortie
+`Observer` republie la même valeur vers un moniteur ou un futur widget. Pour un
+bit, le seuil logique est fixé à `0,5`.
+
+Le bloc affiche une vignette. Les propriétés JSON facultatives `assets.image` et
+`assets.thumbnail` sont prioritaires. Tant que le catalogue ne les fournit pas,
+l’iTrans 2 utilise l’image locale temporaire
+`static/devices/fixedgas-itrans2-1-large.png`.
+Le bloc est présenté au format portrait et affiche sous l’image une adresse
+éditable (`deviceAddress`, actuellement 1 à 247 pour Modbus). Deux ports `BUS`
+permanents permettent de représenter une chaîne d’appareils. Les connexions BUS
+sont turquoise, épaisses, pointillées et sans flèche ; leurs pointillés défilent
+pendant `Run Animation`. Cet effet indique seulement l’activité du runtime et
+n’est pas encore asservi à la circulation de trames réelles.
+
+Les blocs `Device Map` et `Serial Device` utilisent des dimensions compatibles
+avec la grille PathView de 10 px. Le placement vertical des ports n’est plus
+calculé en pourcentage : le BUS est fixé à 20 px du haut et les ports de valeurs
+sont espacés par décalages entiers de 10 px. Le même utilitaire calcule la
+position CSS des handles et la coordonnée utilisée par le routeur orthogonal.
+
+Fichiers principaux :
+
+- `src/lib/fieldbus/deviceMap.ts` ;
+- `src/lib/components/dialogs/DeviceMapDialog.svelte` ;
+- `src/lib/components/nodes/DeviceMapSummary.svelte` ;
+- `src/lib/stores/deviceMapDialog.ts` ;
+- `src/lib/stores/graph/ports.ts` ;
+- `src/lib/pathanim/pathanim-core.ts`.
+
+Limite actuelle : la vue graphique suppose qu’une variable tient dans un
+registre de 16 bits. Les champs multi-registres et les mappings autres que
+Modbus sont conservés dans le JSON mais ne sont pas encore représentés. Le
+runtime manipule pour l’instant des nombres bruts ; les contraintes de type,
+l’échelle physique et les codecs protocolaires viendront ensuite.
 ## 8. Toolbox `Communication`
 
 ### 8.1 Fichiers
 
 - `src/lib/nodes/communication.ts`
-- `src/lib/communication/manager.ts`
+- `src/lib/pathanim/pathanim-browser-host.ts`
 - `src/lib/components/dialogs/CommunicationManagerDialog.svelte`
 - `src/lib/components/nodes/CommunicationStatusDisplay.svelte`
 
@@ -314,9 +392,14 @@ Type interne : `SerialDevice`.
 Ports :
 
 - entrée `tx` ;
+- entrée `BUS` ;
 - sortie `rx` ;
-- sortie `connected`.
+- sortie `connected` ;
+- sortie `BUS`.
 
+Les ports BUS raccordent visuellement le transport WebSerial à la chaîne des
+appareils. Ils sont exclus des valeurs transmises au runtime : `tx` reste
+l’entrée 0, tandis que `rx` et `connected` restent les sorties 0 et 1.
 Paramètres :
 
 | Paramètre | Défaut |
@@ -644,15 +727,15 @@ Une icône de rampe a été ajoutée dans `src/lib/components/icons/blocks/regis
 
 | Fichier | Responsabilité |
 |---|---|
-| `src/lib/stores/animationClock.ts` | horloge, états Run/Pause/Stop, formatage |
-| `src/lib/animation/runtime.ts` | évaluation des sources et propagation |
-| `src/lib/animation/values.ts` | store des entrées/sorties navigateur |
-| `src/lib/animation/index.ts` | exports publics du runtime |
+| `src/lib/pathanim/pathanim-browser-host.ts` | horloge navigateur, WebSerial, WebHID et sessions |
+| `src/lib/pathanim/pathanim-core.ts` | moteur métier autonome, évaluateurs et propagation |
+| `src/lib/pathanim/pathanim-adapter.ts` | conversion du graphe PathView et stores Svelte de façade |
+| `src/lib/pathanim/index.ts` | point public unique |
 | `src/lib/nodes/animationSources.ts` | toolbox Animation Sources |
 | `src/lib/nodes/fieldbus.ts` | toolbox Fieldbus |
 | `src/lib/nodes/communication.ts` | toolbox Communication |
 | `src/lib/nodes/executionDomain.ts` | domaines, compatibilité et filtrage PathSim |
-| `src/lib/communication/manager.ts` | WebSerial, WebHID et états des sessions |
+| `src/lib/pathanim/types.ts` | contrats indépendants entre Core, Host et Adapter |
 | `src/lib/components/dialogs/CommunicationManagerDialog.svelte` | interface de sélection/connexion |
 | `src/lib/components/nodes/CommunicationStatusDisplay.svelte` | état affiché dans les blocs |
 | `src/lib/components/nodes/FieldbusValueDisplay.svelte` | valeur affichée dans Register Monitor |
@@ -968,3 +1051,66 @@ La couche actuelle doit être considérée comme une preuve de concept :
 - WebHID et WebSerial sont opérationnels au niveau transport ;
 - la propagation d'un scalaire entre blocs navigateur est validée ;
 - la prochaine difficulté n'est plus l'accès USB, mais la conception du modèle JSON, du store d'appareil et des codecs de trames.
+
+## 21. Mode laboratoire Modbus RTU Soft Slave
+
+Le transport WebSerial peut maintenant servir les `Device Map` raccordés au
+même BUS graphique que le bloc `Serial Device`. Le paramètre `protocol` doit
+valoir `modbus_rtu_soft_slave`. Les autres blocs Device Map du graphe ne sont pas
+visibles depuis ce port série.
+
+Chemin d’exécution :
+
+```text
+Maître RTU → adaptateur USB/RS-485 → WebSerial → codec RTU
+          → PathAnim Core / état appareil → réponse WebSerial
+```
+
+Le codec incrémental accepte les trames réparties sur plusieurs lectures
+WebSerial, contrôle le CRC16 et implémente FC03, FC04, FC06 et FC16. Les adresses
+esclaves proviennent de `deviceAddress`. Les adresses de registres du PDU sont
+celles de `mapping.modbus.address_dec` ; aucune correction automatique 1-based
+n’est appliquée.
+
+Les variables partageant un registre sont assemblées selon `byte_target` ou
+`bit_offset`/`bit_length`. `scale_factor` convertit la valeur métier PathAnim en
+valeur brute Modbus. Une écriture est refusée si le JSON la marque
+`read_only` ou si son `function_code` n’autorise pas la fonction demandée.
+
+Le gestionnaire de communication affiche le nombre d’esclaves raccordés ainsi
+que les requêtes, réponses et erreurs CRC. Run Animation doit être actif pour
+traiter les données. En mode Soft Slave, la fenêtre demande l’autorisation
+WebSerial puis un Dedicated Worker tente de reprendre le port, la pile RTU et
+une instance de PathAnim Core. Chaque requête provoque une évaluation des
+sources à l’heure monotone courante : une rampe ne dépend donc plus du timer de
+rafraîchissement Svelte. Le Browser Host conserve l’ancienne exécution sur le
+thread principal comme repli si WebSerial n’est pas disponible dans le Worker.
+Cette isolation améliore le comportement en arrière-plan mais ne constitue pas
+une garantie temps réel.
+
+## 22. Outil Python de test Modbus RTU
+
+`scripts/modbus_rtu_test.py` joue le rôle d’un maître RTU minimal pour valider
+un `Serial Device` PathView sans Modbus Doctor. Il nécessite seulement Python et
+`pyserial` pour l’accès au port :
+
+```powershell
+python -m pip install pyserial
+python scripts/modbus_rtu_test.py --self-test
+python scripts/modbus_rtu_test.py read --port COM6 --register 100 --interval 1
+python scripts/modbus_rtu_test.py write --port COM6 --register 100 --interval 1 --start-value 0 --step 1
+```
+
+Les réglages par défaut sont COM6, 9600 bauds, 8N1, esclave 1, registre 100,
+timeout 1 s et boucle infinie. `--count N` limite le nombre de transactions et
+Ctrl+C arrête proprement la boucle. Les trames TX/RX sont affichées afin de
+faciliter le diagnostic des CRC, timeouts et exceptions Modbus.
+
+### 22.1 Validation physique réussie
+
+Le mode laboratoire a été validé sur deux ports série croisés : maître Python
+sur COM6 et PathView/WebSerial sur COM13. Une `Ramp Source Animation` pilotant
+un registre produit une variation linéaire correctement lue par le maître. Dans
+le sens inverse, les écritures FC06 incrémentales du maître modifient le store
+d’appareil et sont correctement affichées par un `Register Monitor`. Ce test
+valide donc les deux chemins de données autour de la même map JSON.

@@ -56,7 +56,7 @@ export function toFlowEdge(conn: Connection): Edge {
 		target: conn.targetNodeId,
 		targetHandle: HANDLE_ID.input(conn.targetNodeId, conn.targetPortIndex),
 		type: 'orthogonal',
-		data: { waypoints: conn.waypoints },
+		data: { waypoints: conn.waypoints, kind: conn.kind ?? 'signal' },
 		selectable: true,
 		deletable: true,
 		animated: false

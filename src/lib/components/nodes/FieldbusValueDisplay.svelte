@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { animationValuesStore } from '$lib/animation/values';
+	import { animationValuesStore } from '$lib/pathanim';
 
 	interface Props {
 		nodeId: string;

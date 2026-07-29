@@ -42,6 +42,14 @@ export function addConnection(
 		return null;
 	}
 
+	const sourcePort = sourceNode.outputs[sourcePortIndex];
+	const targetPort = targetNode.inputs[targetPortIndex];
+	const sourceIsBus = sourcePort.key === 'bus:out' || sourcePort.name.toLowerCase() === 'bus';
+	const targetIsBus = targetPort.key === 'bus:in' || targetPort.name.toLowerCase() === 'bus';
+	if (sourceIsBus !== targetIsBus) {
+		console.warn('A fieldbus connection must link BUS output to BUS input');
+		return null;
+	}
 	// Check if target port already has a connection
 	const connections = currentGraph.connections;
 	const portOccupied = connections.some(
@@ -58,13 +66,14 @@ export function addConnection(
 		sourceNodeId,
 		sourcePortIndex,
 		targetNodeId,
-		targetPortIndex
+		targetPortIndex,
+		...(sourceIsBus && targetIsBus ? { kind: 'bus' as const } : {})
 	};
 
 	updateCurrentConnections(c => [...c, connection]);
 
 	// Queue mutation for runtime graph changes (no-op if no simulation active)
-	queueAddConnection(connection);
+	if (connection.kind !== 'bus') queueAddConnection(connection);
 
 	return connection;
 }
@@ -73,7 +82,8 @@ export function addConnection(
  * Remove a connection
  */
 export function removeConnection(id: string): void {
-	queueRemoveConnection(id);
+	const connection = getCurrentGraph().connections.find((item) => item.id === id);
+	if (connection?.kind !== 'bus') queueRemoveConnection(id);
 	updateCurrentConnections(c => c.filter(conn => conn.id !== id));
 }
 

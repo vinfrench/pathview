@@ -9,7 +9,7 @@
 	import {
 		communicationManager,
 		type CommunicationSessionState
-	} from '$lib/communication/manager';
+	} from '$lib/pathanim';
 
 	interface Props {
 		open: boolean;
@@ -106,6 +106,12 @@
 								</span>
 							</div>
 							<span>{session?.deviceLabel ?? 'No physical device selected'}</span>
+							{#if session?.protocolLabel}
+								<span>
+									{session.protocolLabel}{session.executionLabel ? ` / ${session.executionLabel}` : ''}
+									- {session.slaveCount ?? 0} virtual slave(s)
+								</span>
+							{/if}
 							{#if session?.error}
 								<span class="error">{session.error}</span>
 							{/if}
@@ -120,6 +126,11 @@
 							Last RX
 							<strong>{session?.lastRx === null || session?.lastRx === undefined ? '—' : session.lastRx}</strong>
 						</span>
+						{#if session?.protocolLabel === 'Modbus RTU Soft Slave'}
+							<span>Requests <strong>{session.modbusRequestCount ?? 0}</strong></span>
+							<span>Responses <strong>{session.modbusResponseCount ?? 0}</strong></span>
+							<span>CRC errors <strong>{session.modbusCrcErrorCount ?? 0}</strong></span>
+						{/if}
 					</div>
 
 					<div class="device-actions">
@@ -270,6 +281,7 @@
 	}
 
 	.device-stats {
+		flex-wrap: wrap;
 		gap: var(--space-lg);
 		margin-top: var(--space-md);
 		padding: var(--space-sm);

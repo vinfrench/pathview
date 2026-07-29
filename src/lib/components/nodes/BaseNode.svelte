@@ -17,12 +17,25 @@
 	import { paramInput } from '$lib/actions/paramInput';
 	import { plotDataStore } from '$lib/plotting/processing/plotDataStore';
 	import { getPortPositionCalc, calculateNodeDimensions } from '$lib/constants/dimensions';
+	import { G } from '$lib/constants/grid';
+	import { getHorizontalEdgePortPosition, isBusPort } from '$lib/utils/portPlacement';
 	import { truncatePortLabel } from '$lib/utils/portLabels';
 	import { containsMath, renderInlineMath, renderInlineMathSync, measureRenderedMath } from '$lib/utils/inlineMathRenderer';
 	import { getKatexCssUrl } from '$lib/utils/katexLoader';
 	import PlotPreview from './PlotPreview.svelte';
 	import FieldbusValueDisplay from './FieldbusValueDisplay.svelte';
-	import { FIELDBUS_REGISTER_MONITOR } from '$lib/nodes/fieldbus';
+	import DeviceMapSummary from './DeviceMapSummary.svelte';
+	import { FIELDBUS_DEVICE_MAP, FIELDBUS_REGISTER_MONITOR } from '$lib/nodes/fieldbus';
+	import {
+		DEVICE_BUS_COLOR,
+		DEVICE_BUS_INPUT_KEY,
+		DEVICE_BUS_OUTPUT_KEY,
+		deviceExposureKey,
+		exposureLabel,
+		getDeviceMapExposures,
+		getDeviceMapFromParams
+	} from '$lib/fieldbus/deviceMap';
+	import { openDeviceMapDialog } from '$lib/stores/deviceMapDialog';
 	import CommunicationStatusDisplay from './CommunicationStatusDisplay.svelte';
 	import { COMMUNICATION_TYPES } from '$lib/nodes/communication';
 
@@ -193,6 +206,67 @@
 		}
 	});
 
+	// Device blocks always expose one dedicated bus input/output. Older saved
+	// projects are normalized here; value ports remain opt-in.
+	$effect(() => {
+		if (data.type !== FIELDBUS_DEVICE_MAP) return;
+		const definition = getDeviceMapFromParams(data.params);
+		const exposures = getDeviceMapExposures(data.params);
+		const inputSpecs = [
+			...(definition
+				? exposures.filter((item) => item.role === 'drive').map((item) => ({
+					key: `drive:${deviceExposureKey(item)}`,
+					name: exposureLabel(definition, item)
+				}))
+				: []),
+			{ key: DEVICE_BUS_INPUT_KEY, name: 'BUS', color: DEVICE_BUS_COLOR }
+		];
+		const outputSpecs = [
+			...(definition
+				? exposures.filter((item) => item.role === 'observe').map((item) => ({
+					key: `observe:${deviceExposureKey(item)}`,
+					name: exposureLabel(definition, item)
+				}))
+				: []),
+			{ key: DEVICE_BUS_OUTPUT_KEY, name: 'BUS', color: DEVICE_BUS_COLOR }
+		];
+		const semanticKey = (port: NodeInstance['inputs'][number]) =>
+			port.key ?? (port.name.toLowerCase() === 'bus'
+				? `bus:${port.direction === 'input' ? 'in' : 'out'}`
+				: port.id);
+		const inputsMatch = data.inputs.length === inputSpecs.length &&
+			data.inputs.every((port, index) => semanticKey(port) === inputSpecs[index].key);
+		const outputsMatch = data.outputs.length === outputSpecs.length &&
+			data.outputs.every((port, index) => semanticKey(port) === outputSpecs[index].key);
+		if (!inputsMatch || !outputsMatch) {
+			graphStore.replaceNodePorts(id, inputSpecs, outputSpecs);
+		}
+	});
+
+	// Serial Device joins the same visual fieldbus without changing its tx/rx
+	// runtime indexes. Existing blocks are migrated by port name.
+	$effect(() => {
+		if (data.type !== COMMUNICATION_TYPES.SERIAL) return;
+		const inputSpecs = [
+			{ key: 'serial:tx', name: 'tx' },
+			{ key: DEVICE_BUS_INPUT_KEY, name: 'BUS', color: DEVICE_BUS_COLOR }
+		];
+		const outputSpecs = [
+			{ key: 'serial:rx', name: 'rx' },
+			{ key: 'serial:connected', name: 'connected' },
+			{ key: DEVICE_BUS_OUTPUT_KEY, name: 'BUS', color: DEVICE_BUS_COLOR }
+		];
+		const portMatches = (
+			ports: NodeInstance['inputs'],
+			specs: typeof inputSpecs
+		) => ports.length === specs.length && ports.every((port, index) =>
+			port.key === specs[index].key ||
+			port.name.toLowerCase() === specs[index].name.toLowerCase()
+		);
+		if (!portMatches(data.inputs, inputSpecs) || !portMatches(data.outputs, outputSpecs)) {
+			graphStore.replaceNodePorts(id, inputSpecs, outputSpecs);
+		}
+	});
 	// Check if this node allows dynamic ports
 	const allowsDynamicInputs = $derived(typeDef?.ports.maxInputs === null);
 	const allowsDynamicOutputs = $derived(typeDef?.ports.maxOutputs === null);
@@ -243,17 +317,42 @@
 	// Node dimensions - calculated from shared utility (same as SvelteFlow bounds).
 	// Port-label visibility no longer enters the calculation; labels render
 	// outside the block bounds and don't affect layout.
-	const nodeDimensions = $derived(calculateNodeDimensions(
-		data.name,
-		data.inputs.length,
-		data.outputs.length,
-		pinnedCount,
-		rotation,
-		typeDef?.name,
-		measuredName,
-		showIcon
-	));
+	const nodeDimensions = $derived.by(() => {
+		const calculated = calculateNodeDimensions(
+			data.name,
+			data.inputs.length,
+			data.outputs.length,
+			pinnedCount,
+			rotation,
+			typeDef?.name,
+			measuredName,
+			showIcon
+		);
+		if (data.type === FIELDBUS_DEVICE_MAP) {
+			const signalPortCount = Math.max(
+				data.inputs.filter((port) => !isBusPort(port)).length,
+				data.outputs.filter((port) => !isBusPort(port)).length
+			);
+			return {
+				width: Math.max(calculated.width, G.px(14)),
+				height: Math.max(calculated.height, G.px(22), G.px(12) + signalPortCount * G.x2)
+			};
+		}
+		if (data.type === COMMUNICATION_TYPES.SERIAL) {
+			return { width: Math.max(calculated.width, G.px(14)), height: Math.max(calculated.height, G.px(10)) };
+		}
+		return calculated;
+	});
 
+	function handlePositionStyle(
+		port: NodeInstance['inputs'][number],
+		index: number,
+		ports: NodeInstance['inputs']
+	): string {
+		return isVertical
+			? `left: ${getPortPositionCalc(index, ports.length)};`
+			: `top: ${getHorizontalEdgePortPosition(data.type, port, index, ports)};`;
+	}
 	/** Inline style for a port label, positioning it outside the block edge
 	 *  next to its handle. The handle/wire is always *below* the label from
 	 *  the label's perspective — i.e. the anchor point sits at the label's
@@ -265,8 +364,15 @@
 	 *    so the perpendicular offset works in screen-space directly). Top
 	 *    edge reads bottom-to-top, bottom edge top-to-bottom — both read
 	 *    *outward* from the block. */
-	function portLabelStyle(isInput: boolean, portIndex: number, total: number): string {
-		const pos = getPortPositionCalc(portIndex, total);
+	function portLabelStyle(
+		isInput: boolean,
+		port: NodeInstance['inputs'][number],
+		portIndex: number,
+		ports: NodeInstance['inputs']
+	): string {
+		const pos = isVertical
+			? getPortPositionCalc(portIndex, ports.length)
+			: getHorizontalEdgePortPosition(data.type, port, portIndex, ports);
 		const GAP = 10; // distance from block edge along the wire
 		const PERP = 5; // perpendicular offset off the wire path
 
@@ -305,6 +411,8 @@
 		if (isSubsystemNode) {
 			// Drill down into subsystem
 			graphStore.drillDown(id);
+		} else if (data.type === FIELDBUS_DEVICE_MAP) {
+			openDeviceMapDialog(id);
 		} else {
 			openNodeDialog(id);
 		}
@@ -472,12 +580,16 @@
 	<div class="node-clip">
 		<!-- Node content -->
 		<div class="node-content" class:has-icon={showIcon}>
-			{#if renderedNameHtml}
-				<span class="node-name">{@html renderedNameHtml}</span>
-			{:else}
-				<span class="node-name">{data.name}</span>
+			{#if data.type !== FIELDBUS_DEVICE_MAP}
+				{#if renderedNameHtml}
+					<span class="node-name">{@html renderedNameHtml}</span>
+				{:else}
+					<span class="node-name">{data.name}</span>
+				{/if}
 			{/if}
-			{#if data.type === FIELDBUS_REGISTER_MONITOR}
+			{#if data.type === FIELDBUS_DEVICE_MAP}
+				<DeviceMapSummary nodeId={id} params={data.params} />
+			{:else if data.type === FIELDBUS_REGISTER_MONITOR}
 				<FieldbusValueDisplay nodeId={id} format={data.params.format} />
 			{:else if data.type === COMMUNICATION_TYPES.SERIAL || data.type === COMMUNICATION_TYPES.HID}
 				<CommunicationStatusDisplay nodeId={id} />
@@ -526,7 +638,7 @@
 			<span
 				class="port-label"
 				class:hovered={$hoveredHandle?.handleId === port.id}
-				style={portLabelStyle(true, i, data.inputs.length)}
+				style={portLabelStyle(true, port, i, data.inputs)}
 			>
 				{truncatePortLabel(port.name)}
 			</span>
@@ -537,7 +649,7 @@
 			<span
 				class="port-label"
 				class:hovered={$hoveredHandle?.handleId === port.id}
-				style={portLabelStyle(false, i, data.outputs.length)}
+				style={portLabelStyle(false, port, i, data.outputs)}
 			>
 				{truncatePortLabel(port.name)}
 			</span>
@@ -567,8 +679,8 @@
 				type="target"
 				position={inputPosition()}
 				id={port.id}
-				style={isVertical ? `left: ${getPortPositionCalc(i, data.inputs.length)};` : `top: ${getPortPositionCalc(i, data.inputs.length)};`}
-				class="handle handle-input"
+				style={handlePositionStyle(port, i, data.inputs)}
+				class="handle handle-input {isBusPort(port) ? 'handle-bus' : ''}"
 				onmouseenter={(e) => handleInputMouseEnter(e, port)}
 				onmouseleave={() => handleInputMouseLeave(port)}
 			/>
@@ -582,8 +694,8 @@
 				type="source"
 				position={outputPosition()}
 				id={port.id}
-				style={isVertical ? `left: ${getPortPositionCalc(i, data.outputs.length)};` : `top: ${getPortPositionCalc(i, data.outputs.length)};`}
-				class="handle handle-output"
+				style={handlePositionStyle(port, i, data.outputs)}
+				class="handle handle-output {isBusPort(port) ? 'handle-bus' : ''}"
 				onmouseenter={(e) => handleOutputMouseEnter(e, port)}
 				onmouseleave={() => handleOutputMouseLeave(port)}
 			/>
@@ -603,6 +715,12 @@
 		--node-radius: 8px;
 	}
 
+	:global(.handle-bus) {
+		width: 10px !important;
+		height: 10px !important;
+		border-color: #0f9f9a !important;
+		background: #d9f5f2 !important;
+	}
 	/* Shape variants - set both border-radius and custom property for inner clipping */
 	.shape-pill {
 		--node-radius: 20px;

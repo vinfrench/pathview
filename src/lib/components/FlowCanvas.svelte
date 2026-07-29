@@ -37,6 +37,7 @@
 	import { NODE_TYPES } from '$lib/constants/nodeTypes';
 	import { GRID_SIZE, SNAP_GRID, BACKGROUND_GAP } from '$lib/constants/grid';
 	import { DEFAULT_NODE_WIDTH, DEFAULT_NODE_HEIGHT } from '$lib/constants/dimensions';
+	import { getHorizontalEdgePortOffset, isBusPort } from '$lib/utils/portPlacement';
 	import { shallowEqualArray, shallowEqualRecord } from '$lib/utils/shallowEqual';
 	import type { NodeInstance, Connection, Annotation } from '$lib/nodes/types';
 	import type { EventInstance } from '$lib/events/types';
@@ -148,6 +149,7 @@
 
 	// Track nodes that need internal updates (will be processed by FlowUpdater)
 	let pendingNodeUpdates: string[] = $state([]);
+	let nodeDragActive = $state(false);
 
 	// Subscribe to external node updates (e.g., from context menu rotation)
 	const unsubscribeNodeUpdates = nodeUpdatesStore.subscribe((updates) => {
@@ -285,11 +287,13 @@
 		const width = node.measured?.width ?? node.width ?? DEFAULT_NODE_WIDTH;
 		const height = node.measured?.height ?? node.height ?? DEFAULT_NODE_HEIGHT;
 
-		// Calculate port offset from center based on rotation
-		const portCount = ports.length;
-		const portSpacing = 20; // G.x2
-		const span = (portCount - 1) * portSpacing;
-		const offsetFromCenter = -span / 2 + portIndex * portSpacing;
+		// Use the exact same placement rule as BaseNode. BUS stays fixed near
+		// the top while Device Map signal ports occupy the lower area.
+		const port = ports[portIndex];
+		const horizontalEdge = rotation === 0 || rotation === 2;
+		const offsetFromCenter = horizontalEdge
+			? getHorizontalEdgePortOffset(nodeData, port, portIndex, ports, height)
+			: -((ports.length - 1) * 20) / 2 + portIndex * 20;
 
 		let x = node.position.x;
 		let y = node.position.y;
@@ -297,7 +301,9 @@
 
 		// Additional offset: handle tip is HANDLE_OFFSET outside block edge
 		// For inputs (targets), add ARROW_INSET so stub starts within arrowhead
-		const extraOffset = isOutput ? HANDLE_OFFSET : (HANDLE_OFFSET + ARROW_INSET);
+		const extraOffset = isOutput || isBusPort(port)
+			? HANDLE_OFFSET
+			: (HANDLE_OFFSET + ARROW_INSET);
 
 		// Position and direction based on rotation (output = right side for rotation 0)
 		if (isOutput) {
@@ -734,10 +740,17 @@
 	}));
 
 	// When `_hidden` flips on a node, the connections store doesn't fire — the
-	// connections themselves are unchanged. Subscribe to the nodes store too
-	// and rebuild edges so newly hidden/visible nodes' edges follow along.
+	// connections themselves are unchanged. Subscribe to the nodes store too,
+	// but rebuild only when visibility changes, preserving cached edge routes.
+	let lastVisibleNodeIds = new Set<string>();
 	cleanups.push(graphStore.nodes.subscribe(() => {
 		if (isSyncing) return;
+		const visibleIds = getVisibleNodeIds();
+		const visibilityChanged =
+			visibleIds.size !== lastVisibleNodeIds.size ||
+			[...visibleIds].some((id) => !lastVisibleNodeIds.has(id));
+		if (!visibilityChanged) return;
+		lastVisibleNodeIds = visibleIds;
 		rebuildEdges(get(graphStore.connections));
 	}));
 
@@ -746,6 +759,7 @@
 
 	// Handle node drag start - capture state for undo
 	function handleNodeDragStart({ nodes: draggedNodes }: { nodes: Node[] }) {
+		nodeDragActive = true;
 		historyStore.beginDrag();
 		// Initialize last positions for all dragged nodes
 		lastDraggedPositions.clear();
@@ -793,6 +807,7 @@
 
 	// Handle node drag end - sync position back to store and finalize undo entry
 	function handleNodeDragStop({ targetNode }: { targetNode: Node | null; nodes: Node[]; event: MouseEvent | TouchEvent }) {
+		nodeDragActive = false;
 		// Clear drag position tracking
 		lastDraggedPositions.clear();
 
@@ -1119,7 +1134,12 @@
 		elevateEdgesOnSelect={false}
 		proOptions={{ hideAttribution: true }}
 	>
-		<FlowUpdater pendingUpdates={pendingNodeUpdates} onUpdatesProcessed={clearPendingUpdates} embedded={readonly} />
+		<FlowUpdater
+			pendingUpdates={pendingNodeUpdates}
+			onUpdatesProcessed={clearPendingUpdates}
+			embedded={readonly}
+			{nodeDragActive}
+		/>
 		<Background variant={BackgroundVariant.Dots} gap={BACKGROUND_GAP} size={1} />
 	</SvelteFlow>
 </div>
