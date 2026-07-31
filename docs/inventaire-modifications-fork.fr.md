@@ -542,6 +542,24 @@ sous-répertoire.
 
 **Zones principales :** rendu des nœuds, résolution des médias Device Map.
 
+### MOD-026 — Synchronisation des ports observables avec le Worker
+
+**État : corrigé dans le fork**
+
+L’ajout successif de plusieurs ports `Observer` ou `Piloter` sur un bloc
+`Device Map` pouvait transmettre au runtime un descripteur conservant son proxy
+réactif Svelte. Ce type d’objet n’étant pas transférable vers le Worker, celui-ci
+continuait à utiliser une ancienne copie de la map mémoire. Un maître Modbus
+pouvait alors recevoir l’exception `02 — Illegal Data Address` pour un registre
+pourtant présent dans le JSON.
+
+Les expositions de variables sont désormais normalisées en objets de données
+simples avant de franchir la frontière entre PathView et PathAnim. La map
+mémoire et ses ports dynamiques restent ainsi synchronisés avec le Soft Slave
+Modbus, quel que soit le nombre de valeurs rendues observables ou pilotables.
+
+**Zone principale :** normalisation des expositions du Device Map.
+
 ## Fonctions envisagées mais non encore réalisées
 
 Les éléments suivants font partie de la direction du projet mais ne doivent pas

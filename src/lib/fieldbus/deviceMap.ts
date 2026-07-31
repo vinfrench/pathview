@@ -214,13 +214,27 @@ export function getDeviceMapExposures(
 ): DeviceMapExposure[] {
 	const value = params?.[DEVICE_MAP_EXPOSURES_PARAM];
 	if (!Array.isArray(value)) return [];
-	return value.filter((item): item is DeviceMapExposure => {
-		if (!isRecord(item)) return false;
-		if (typeof item.variableId !== 'string') return false;
-		if (item.role !== 'drive' && item.role !== 'observe') return false;
-		return item.bit === undefined ||
-			(typeof item.bit === 'number' && Number.isInteger(item.bit) && item.bit >= 0 && item.bit <= 15);
-	});
+	const exposures: DeviceMapExposure[] = [];
+	for (const item of value) {
+		if (!isRecord(item)) continue;
+		if (typeof item.variableId !== 'string') continue;
+		if (item.role !== 'drive' && item.role !== 'observe') continue;
+		if (
+			item.bit !== undefined &&
+			!(typeof item.bit === 'number' && Number.isInteger(item.bit) && item.bit >= 0 && item.bit <= 15)
+		) continue;
+
+		// Always cross the Svelte/PathAnim boundary with fresh plain objects.
+		// Returning an item from a deeply reactive node made the first exposure a
+		// Svelte proxy when a second port was added. Such a proxy cannot be sent to
+		// the PathAnim Worker with postMessage, leaving it with a stale Device Map.
+		exposures.push({
+			variableId: item.variableId,
+			role: item.role,
+			...(typeof item.bit === 'number' ? { bit: item.bit } : {})
+		});
+	}
+	return exposures;
 }
 
 export function deviceExposureKey(
