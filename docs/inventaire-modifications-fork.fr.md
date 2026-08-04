@@ -560,6 +560,23 @@ Modbus, quel que soit le nombre de valeurs rendues observables ou pilotables.
 
 **Zone principale :** normalisation des expositions du Device Map.
 
+### MOD-027 — Processus de collaboration et suivi des chantiers
+
+**État : intégré au fork**
+
+Le dépôt contient désormais des consignes communes pour les contributeurs et
+leurs agents de codage. Elles imposent la lecture de la documentation du projet,
+le travail par branche et Pull Request, la réservation préalable des chantiers,
+la préservation des modifications locales et la vérification proportionnée des
+changements.
+
+Un tableau partagé distingue les chantiers actifs, les prochains sujets
+candidats, les dépendances et les zones à fort risque de conflit. Un fichier
+`AGENTS.md` placé à la racine demande explicitement aux agents de lire ces règles
+avant toute intervention.
+
+**Zones principales :** `AGENTS.md`, `CONTRIBUTING.md` et tableau des chantiers.
+
 ## Fonctions envisagées mais non encore réalisées
 
 Les éléments suivants font partie de la direction du projet mais ne doivent pas

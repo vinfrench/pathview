@@ -4,6 +4,9 @@ Dernière mise à jour : 29 juillet 2026
 
 Cette feuille de route complète l’inventaire des modifications du fork.
 
+Le travail effectivement attribué ou en cours est suivi dans
+`docs/chantiers-en-cours.fr.md`.
+
 - `inventaire-modifications-fork.fr.md` décrit ce qui existe réellement dans le
   logiciel et les écarts avec PathView officiel.
 - le présent document décrit ce qui reste à consolider, ce qui a été décidé
